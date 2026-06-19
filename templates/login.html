@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>{{ br.nom_app }} — Connexion</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:{{ br.couleur_en_tete }};min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+.logo{text-align:center;color:white;margin-bottom:20px}
+.logo h1{font-size:clamp(20px,5vw,28px)}
+.logo p{font-size:14px;color:#90CAF9;margin-top:4px}
+.card{background:white;border-radius:14px;padding:24px;width:100%;max-width:380px;box-shadow:0 8px 32px rgba(0,0,0,.3)}
+.card h2{color:#1A237E;font-size:18px;margin-bottom:16px}
+label{font-size:12px;color:#666;display:block;margin-bottom:4px}
+select{width:100%;padding:12px;border:1.5px solid #ddd;border-radius:8px;font-size:16px;margin-bottom:12px;background:#F5F5F5;outline:none;-webkit-appearance:none;cursor:pointer}
+.pin-display{background:#F0F0F0;border:1.5px solid #ddd;border-radius:8px;text-align:center;font-size:32px;letter-spacing:10px;padding:12px;min-height:58px;margin-bottom:8px;color:#1A237E;font-family:monospace;transition:background .2s}
+.pin-display.filled{background:#E3F2FD;border-color:#1565C0}
+.error{color:#C62828;font-size:13px;text-align:center;margin-bottom:8px;min-height:18px;font-weight:bold}
+.numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.numpad button{padding:18px 0;border:none;border-radius:10px;font-size:22px;font-weight:bold;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .1s,opacity .1s;user-select:none}
+.numpad button:active{transform:scale(.91);opacity:.85}
+.btn-num{background:#FF8C00;color:white;box-shadow:0 2px 6px rgba(255,140,0,.3)}
+.btn-del{background:#E65100;color:white}
+.btn-ok{background:#2E7D32;color:white;box-shadow:0 2px 6px rgba(46,125,50,.3)}
+.alert-exp{background:#7C2D12;color:#FCA5A5;padding:10px;border-radius:8px;text-align:center;margin-bottom:12px;font-size:13px;font-weight:bold}
+.copy{color:#5C6BC0;font-size:11px;text-align:center;margin-top:16px;cursor:default;user-select:none}
+/* Indicateur chargement */
+.loading{opacity:.6;pointer-events:none}
+</style>
+  <!-- PWA -->
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="theme-color" content="#1A237E">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="POS Caisse">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="icon" href="/static/icon-192.png">
+  <script>
+    if("serviceWorker" in navigator){
+      navigator.serviceWorker.register("/static/sw.js").catch(()=>{});
+    }
+  </script>
+</head>
+<body>
+<div class="logo">
+  <h1>{{ br.emoji }} {{ br.nom_app }}</h1>
+  <p>{{ br.slogan }}</p>
+</div>
+<div class="card">
+  <h2>CONNEXION</h2>
+  {% if not licence_ok %}
+  <div class="alert-exp">🔒 Abonnement expiré<br><small>Connectez-vous en tant qu'administrateur</small></div>
+  {% elif jours > 0 and jours <= 7 %}
+  <div style="background:#78350F;color:#FDE68A;padding:8px;border-radius:8px;text-align:center;font-size:12px;margin-bottom:12px">⚠ {{ licence_msg }}</div>
+  {% endif %}
+
+  <label>Entrez votre code</label>
+  <div class="pin-display" id="pin-display"></div>
+  <div class="error" id="err-msg"></div>
+
+  <div class="numpad" id="numpad">
+    {% for n in ['7','8','9','4','5','6','1','2','3','⌫','0','✔'] %}
+    <button
+      class="{% if n=='✔' %}btn-ok{% elif n=='⌫' %}btn-del{% else %}btn-num{% endif %}"
+      onclick="pinTouche('{{ n }}')">{{ n }}</button>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Copyright -->
+<div style="text-align:center;margin-bottom:8px"><a href="/installer" style="color:#90CAF9;font-size:12px;text-decoration:none">📱 Installer sur téléphone</a></div>
+<div class="copy" id="copy-btn">
+  © Développé par A&A SAIDI | 0671041101 |  0671955500
+</div>
+
+<script>
+let pin = "";
+
+function pinTouche(t) {
+  const d   = document.getElementById("pin-display");
+  const err = document.getElementById("err-msg");
+  err.textContent = "";
+
+  if (t === "⌫") {
+    pin = pin.slice(0, -1);
+  } else if (t === "✔") {
+    if (!pin) { err.textContent = "Entrez votre code."; return; }
+    // Désactiver le pavé pendant la connexion
+    document.getElementById("numpad").classList.add("loading");
+    err.textContent = "⏳ Connexion…";
+    err.style.color = "#1565C0";
+    fetch("/api/login_pin", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({mdp: pin})
+    })
+    .then(r => r.json())
+    .then(j => {
+      document.getElementById("numpad").classList.remove("loading");
+      err.style.color = "#C62828";
+      if (j.ok) {
+        err.textContent = "✅ Bienvenue !";
+        err.style.color = "#2E7D32";
+        setTimeout(() => location.href = j.redirect, 300);
+      } else {
+        err.textContent = j.msg;
+        pin = "";
+        d.textContent = "";
+        d.classList.remove("filled");
+      }
+    })
+    .catch(() => {
+      document.getElementById("numpad").classList.remove("loading");
+      err.textContent = "❌ Erreur de connexion.";
+      pin = ""; d.textContent = ""; d.classList.remove("filled");
+    });
+    return;
+  } else {
+    if (pin.length < 8) pin += t;
+  }
+
+  d.textContent = "●".repeat(pin.length);
+  d.classList.toggle("filled", pin.length > 0);
+}
+
+// Clavier physique (PC)
+document.addEventListener("keydown", e => {
+  if (e.key >= "0" && e.key <= "9") pinTouche(e.key);
+  else if (e.key === "Backspace") pinTouche("⌫");
+  else if (e.key === "Enter") pinTouche("✔");
+});
+</script>
+</body></html>

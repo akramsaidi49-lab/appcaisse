@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>{{ br.nom_app }} — Menu</title>
+<style>
+:root{
+  --marque: {{ br.couleur_en_tete }};
+  --papier: #FAF7F0;
+  --encre: #1C1B19;
+  --gris: #6B6660;
+  --ligne: #E7E1D4;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:'Georgia','Times New Roman',serif;
+  background:var(--papier);
+  color:var(--encre);
+  min-height:100vh;
+  padding-bottom:60px;
+}
+.hd{
+  background:var(--marque);
+  color:#fff;
+  padding:28px 20px 22px;
+  text-align:center;
+  position:relative;
+}
+.hd-emoji{font-size:34px;display:block;margin-bottom:4px}
+.hd-nom{font-size:22px;font-weight:700;letter-spacing:.3px}
+.hd-slogan{font-size:12.5px;opacity:.82;margin-top:4px;font-family:'Helvetica Neue',Arial,sans-serif;letter-spacing:.4px;text-transform:uppercase}
+.hd::after{
+  content:"";
+  position:absolute; left:0; right:0; bottom:-1px; height:10px;
+  background:var(--papier);
+  -webkit-mask: radial-gradient(circle at 8px 0, transparent 8px, black 8.5px) 0 -8px repeat-x;
+  mask: radial-gradient(circle at 8px 0, transparent 8px, black 8.5px) 0 -8px repeat-x;
+}
+
+.intro{
+  text-align:center;
+  font-family:'Helvetica Neue',Arial,sans-serif;
+  font-size:12px;
+  color:var(--gris);
+  padding:18px 24px 4px;
+  letter-spacing:.3px;
+}
+
+.cat-nav{
+  display:flex; gap:8px; overflow-x:auto;
+  padding:14px 16px; position:sticky; top:0; z-index:10;
+  background:rgba(250,247,240,.96); backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--ligne);
+  -ms-overflow-style:none; scrollbar-width:none;
+}
+.cat-nav::-webkit-scrollbar{display:none}
+.cat-nav a{
+  flex-shrink:0;
+  font-family:'Helvetica Neue',Arial,sans-serif;
+  font-size:12.5px; font-weight:600;
+  color:var(--marque);
+  border:1.3px solid var(--marque);
+  border-radius:20px;
+  padding:6px 14px;
+  text-decoration:none;
+  white-space:nowrap;
+}
+
+main{max-width:640px; margin:0 auto; padding:8px 18px 0}
+
+.cat-section{padding-top:26px}
+.cat-titre{
+  font-size:20px; font-weight:700;
+  display:flex; align-items:center; gap:10px;
+  margin-bottom:4px;
+}
+.cat-titre::after{content:"";flex:1;height:1px;background:var(--ligne)}
+
+.plat{
+  display:flex; justify-content:space-between; align-items:baseline;
+  gap:14px; padding:14px 0; border-bottom:1px dashed var(--ligne);
+}
+.plat:last-child{border-bottom:none}
+.plat-nom{font-size:16px; line-height:1.35}
+.plat-allergenes{
+  display:block; font-family:'Helvetica Neue',Arial,sans-serif;
+  font-size:10.5px; color:var(--gris); margin-top:4px; letter-spacing:.2px;
+}
+.plat-prix{
+  font-family:'Helvetica Neue',Arial,sans-serif;
+  font-weight:700; font-size:15px; white-space:nowrap; flex-shrink:0;
+  color:var(--marque);
+}
+
+.vide{
+  text-align:center; color:var(--gris); font-size:13.5px;
+  padding:60px 24px; font-family:'Helvetica Neue',Arial,sans-serif;
+}
+
+.pied{
+  text-align:center; font-family:'Helvetica Neue',Arial,sans-serif;
+  font-size:11px; color:var(--gris); padding:34px 24px 10px;
+}
+
+@media (prefers-reduced-motion: no-preference){
+  .plat{animation:apparait .35s ease backwards}
+}
+@keyframes apparait{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<div class="hd">
+  <span class="hd-emoji">{{ br.emoji }}</span>
+  <div class="hd-nom">{{ br.nom_app }}</div>
+  {% if br.slogan %}<div class="hd-slogan">{{ br.slogan }}</div>{% endif %}
+</div>
+
+{% if menu %}
+<p class="intro">Menu mis à jour en temps réel — prix en dirhams (MAD)</p>
+
+<nav class="cat-nav">
+  {% for cat in menu.keys() %}
+  <a href="#cat-{{ loop.index }}">{{ cat }}</a>
+  {% endfor %}
+</nav>
+
+<main>
+  {% for cat, plats in menu.items() %}
+  <section class="cat-section" id="cat-{{ loop.index }}">
+    <h2 class="cat-titre">{{ cat }}</h2>
+    {% for p in plats %}
+    <div class="plat" style="animation-delay:{{ loop.index0 * 0.03 }}s">
+      <div>
+        <div class="plat-nom">{{ p.nom }}</div>
+        {% if p.allergenes %}
+        <span class="plat-allergenes">⚠ Contient : {{ p.allergenes|join(', ') }}</span>
+        {% endif %}
+      </div>
+      <div class="plat-prix">{{ "%.2f"|format(p.prix) }} MAD</div>
+    </div>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</main>
+{% else %}
+<p class="vide">Le menu n'est pas encore disponible.<br>Demandez à votre serveur de vous conseiller.</p>
+{% endif %}
+
+<p class="pied">{{ br.nom_app }} · Menu généré automatiquement</p>
+
+</body>
+</html>

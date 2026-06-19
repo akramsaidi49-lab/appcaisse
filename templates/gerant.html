@@ -1,0 +1,3384 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ br.nom_app }} — Gérant</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#ECEFF1;min-height:100vh}
+.header{background:{{ br.couleur_en_tete }};color:white;padding:10px 16px;display:flex;align-items:center;gap:10px}
+.header h1{font-size:16px;flex:1}
+.header a{background:rgba(255,255,255,.2);color:white;text-decoration:none;padding:6px 12px;border-radius:8px;font-size:12px}
+.tabs{display:flex;background:#263238;overflow-x:auto;flex-shrink:0}
+.tabs button{background:none;border:none;color:#90CAF9;padding:12px 18px;cursor:pointer;font-size:13px;font-weight:bold;white-space:nowrap;border-bottom:3px solid transparent}
+.tabs button.active{color:white;border-bottom-color:#FF8C00}
+.tab-content{display:none;padding:16px}
+.tab-content.active{display:block}
+/* KPI */
+.kpis{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.kpi{flex:1;min-width:140px;border-radius:10px;padding:14px;color:white}
+.kpi p{font-size:11px;opacity:.8}
+.kpi h2{font-size:22px;font-weight:bold;margin-top:4px}
+/* Tables */
+.card{background:white;border-radius:10px;padding:14px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.card h3{font-size:14px;color:#1A237E;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#37474F;color:white;padding:8px 6px;text-align:left}
+td{padding:7px 6px;border-bottom:1px solid #eee}
+tr:hover{background:#F5F5F5}
+/* Formulaires */
+.form-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.form-row input,.form-row select{flex:1;min-width:140px;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none}
+.form-row input:focus,.form-row select:focus{border-color:#1A237E}
+.btn{padding:9px 16px;border:none;border-radius:7px;cursor:pointer;font-size:13px;font-weight:bold;color:white}
+.btn-green{background:#2E7D32}.btn-blue{background:#1565C0}.btn-red{background:#C62828}.btn-grey{background:#546E7A}
+.btn:active{opacity:.85}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:flex-end}
+.filters label{font-size:11px;color:#666;display:block;margin-bottom:3px}
+.badge-ok{background:#E8F5E9;color:#2E7D32;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold}
+.badge-alerte{background:#FFF9C4;color:#F57F17;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold}
+.badge-rupture{background:#FFEBEE;color:#C62828;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold}
+</style>
+  <!-- PWA -->
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="theme-color" content="#1A237E">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="POS Caisse">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="icon" href="/static/icon-192.png">
+  <script>
+    if("serviceWorker" in navigator){
+      navigator.serviceWorker.register("/static/sw.js").catch(()=>{});
+    }
+  </script>
+  <!-- JsBarcode pour la génération de codes-barres -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+  <!-- QRCode.js pour la génération du QR code du menu public -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+<div class="header">
+  <h1>⚙️ {{ br.nom_app }} — Panneau Gérant</h1>
+  <a href="/caisse">🏪 Caisse</a>
+  <a href="/logout">🔓 Déconnexion</a>
+</div>
+<div class="tabs">
+  <button class="active" onclick="showTab('stats',this)">📊 Stats</button>
+  <button onclick="showTab('assistant',this)">🤖 Assistant</button>
+  <button onclick="showTab('livreurs',this)">🛵 Livreurs</button>
+  <button onclick="showTab('produits',this)">🛒 Produits</button>
+  <button onclick="showTab('stock',this)">📦 Stock</button>
+  <button onclick="showTab('mp',this)">🥩 Matières Premières</button>
+  <button onclick="showTab('tables_gerant',this)">🪑 Tables</button>
+  <button onclick="showTab('achats',this)">🛍️ Achats</button>
+  <button onclick="showTab('utilisateurs',this)">👥 Utilisateurs</button>
+  <button onclick="showTab('ticket',this)">🧾 Ticket</button>
+  <button onclick="showTab('imprimantes',this)">🖨️ Imprimantes</button>
+  <button onclick="showTab('tpe',this)">💳 TPE</button>
+</div>
+
+<!-- STATS -->
+<div class="tab-content active" id="tab-stats">
+  <div class="filters">
+    <div><label>Du</label><input type="date" id="f-debut" value="{{ today }}"></div>
+    <div><label>Au</label><input type="date" id="f-fin" value="{{ today }}"></div>
+    <div><label>Vendeur</label>
+      <select id="f-user">
+        <option value="Tous">Tous</option>
+        {% for l,u in data.utilisateurs.items() %}<option value="{{ l }}">{{ u.nom }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-blue" onclick="chargerStats()">🔍 Filtrer</button>
+    <button class="btn btn-grey" onclick="statsAujourd()">📅 Aujourd'hui</button>
+    <button class="btn btn-grey" onclick="statsMois()">📅 Ce mois</button>
+  </div>
+  <div class="kpis">
+    <div class="kpi" style="background:#1565C0"><p>Nb Ventes</p><h2 id="k-nb">0</h2></div>
+    <div class="kpi" style="background:#2E7D32"><p>Recette</p><h2 id="k-total">0.00 MAD</h2></div>
+    <div class="kpi" style="background:#E65100"><p>Panier Moyen</p><h2 id="k-moy">0.00 MAD</h2></div>
+    <div class="kpi" style="background:#6A1B9A"><p>Bénéfice Net</p><h2 id="k-ben">0.00 MAD</h2></div>
+  </div>
+  <div class="kpis">
+    <div class="kpi" style="background:#2E7D32"><p>💵 Espèces</p><h2 id="k-rep-especes">0.00 MAD</h2></div>
+    <div class="kpi" style="background:#1565C0"><p>💳 TPE / Carte</p><h2 id="k-rep-tpe">0.00 MAD</h2></div>
+    <div class="kpi" style="background:#546E7A"><p>📄 Chèque</p><h2 id="k-rep-cheque">0.00 MAD</h2></div>
+    <div class="kpi" style="background:#E65100"><p>🤝 Crédit</p><h2 id="k-rep-credit">0.00 MAD</h2></div>
+  </div>
+
+  <!-- Caisse réelle -->
+  <div class="card">
+    <h3>💰 Caisse — Espèces réellement encaissées</h3>
+    <div class="kpis" style="margin-bottom:0">
+      <div class="kpi" style="background:#2E7D32"><p>Ventes en espèces</p><h2 id="k-caisse-ventes">0.00 MAD</h2></div>
+      <div class="kpi" style="background:#1565C0"><p>Remboursements clients reçus</p><h2 id="k-caisse-remb">0.00 MAD</h2></div>
+      <div class="kpi" style="background:#6A1B9A"><p>Total espèces en caisse</p><h2 id="k-caisse-total">0.00 MAD</h2></div>
+    </div>
+    <p style="font-size:11px;color:#888;margin-top:8px">
+      « Total espèces en caisse » = ventes payées en espèces (y compris la part espèces des paiements mixtes) + remboursements de crédit reçus en espèces de vos clients, sur la période filtrée.
+    </p>
+    <table style="margin-top:8px"><thead><tr><th>Date</th><th>Heure</th><th>Type</th><th>Détail</th><th>Montant</th><th>Vendeur</th></tr></thead>
+    <tbody id="mouvements-caisse-body"></tbody></table>
+  </div>
+
+  <div class="card">
+    <h3>Journal des ventes
+      <div style="display:inline-flex;gap:6px;margin-left:12px;flex-wrap:wrap">
+        <button class="btn btn-green" style="padding:5px 12px;font-size:11px" onclick="exporterExcel()">📥 Export Excel</button>
+        <button class="btn btn-blue"  style="padding:5px 12px;font-size:11px" onclick="imprimerJournal()">🖨️ Imprimer Journal</button>
+      </div>
+    </h3>
+    <table><thead><tr><th>Date</th><th>Heure</th><th>Vendeur</th><th>Table</th><th>Mode</th><th>Articles</th><th>Total</th><th>Action</th></tr></thead>
+    <tbody id="stats-body"></tbody></table>
+  </div>
+
+  <!-- Détail produits vendus -->
+  <div class="card">
+    <h3>📦 Détail des produits vendus
+      <span style="font-size:11px;color:#888;font-weight:normal;margin-left:8px">
+        (quantité, date et heure de chaque vente — basé sur le même filtre ci-dessus)
+      </span>
+    </h3>
+    <table><thead><tr><th>Produit</th><th>Qté totale</th><th>CA total</th><th></th></tr></thead>
+    <tbody id="details-produits-body"></tbody></table>
+  </div>
+</div>
+
+<!-- ASSISTANT -->
+<div class="tab-content" id="tab-assistant">
+  <div class="card">
+    <h3>🤖 Assistant</h3>
+    <p style="font-size:12px;color:#888;margin-bottom:10px">
+      Posez une question en français sur votre activité (CA, stock,
+      produits, livreurs) ou demandez une action (ajuster un stock,
+      régler un solde livreur). Toute action est toujours soumise à votre
+      confirmation avant d'être appliquée. Cet assistant fonctionne
+      entièrement en local, sans IA externe ni connexion internet.
+    </p>
+
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px" id="assistant-suggestions">
+      <button class="btn btn-blue" style="width:auto;padding:6px 10px;font-size:12px;margin:0" onclick="assistantSuggestion(this)">CA d'aujourd'hui</button>
+      <button class="btn btn-blue" style="width:auto;padding:6px 10px;font-size:12px;margin:0" onclick="assistantSuggestion(this)">Produits les plus vendus ce mois</button>
+      <button class="btn btn-blue" style="width:auto;padding:6px 10px;font-size:12px;margin:0" onclick="assistantSuggestion(this)">Stock bas</button>
+      <button class="btn btn-blue" style="width:auto;padding:6px 10px;font-size:12px;margin:0" onclick="assistantSuggestion(this)">Graphique du CA cette semaine</button>
+    </div>
+
+    <div id="assistant-messages" style="background:#F5F7FA;border-radius:10px;padding:12px;min-height:200px;max-height:480px;overflow-y:auto;margin-bottom:10px"></div>
+
+    <div style="display:flex;gap:8px">
+      <input id="assistant-input" type="text" placeholder="Ex: quel est le stock de Coca-Cola ?"
+             style="flex:1;padding:10px;border:1.5px solid #ddd;border-radius:8px;font-size:14px;outline:none"
+             onkeydown="if(event.key==='Enter') assistantEnvoyer()">
+      <button class="btn btn-green" style="width:auto" onclick="assistantEnvoyer()">➤ Envoyer</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIVREURS -->
+<div class="tab-content" id="tab-livreurs">
+
+  <div class="card">
+    <h3>🛵 Comment ça marche ?</h3>
+    <p style="font-size:12px;color:#888;margin-bottom:0">
+      Pour charger la camionnette d'un livreur : allez dans la
+      <b>Caisse</b>, composez le panier des produits à donner au livreur,
+      puis choisissez le mode de paiement <b>"🛵 Charger camionnette"</b> et
+      sélectionnez le livreur. La vente est enregistrée normalement (CA,
+      stock magasin décrémenté, ticket imprimé), les produits sont ajoutés
+      au stock "camionnette" du livreur pour suivi, et le montant total est
+      ajouté à son solde dû. Le livreur n'a aucune marge : il doit remettre
+      la totalité de l'encaissement.
+    </p>
+  </div>
+
+  <!-- Soldes dus par les livreurs -->
+  <div class="card">
+    <h3>💰 Soldes dus par les livreurs</h3>
+    <p style="font-size:12px;color:#888;margin-bottom:10px">
+      Montant total que chaque livreur doit vous remettre (cumul des
+      chargements de camionnette). Une fois l'argent récupéré, cliquez sur
+      "✔ Marquer comme réglé" pour remettre son solde à zéro — un mouvement
+      d'entrée en espèces est alors enregistré dans la caisse.
+    </p>
+    <table>
+      <thead><tr><th>Livreur</th><th>Solde dû</th><th>Stock camionnette restant</th><th></th></tr></thead>
+      <tbody id="soldes-livreurs-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Détail par livreur : produits vendus (temps réel) + produits chargés -->
+  <div class="card">
+    <h3>📦 Détail par livreur</h3>
+    <p style="font-size:12px;color:#888;margin-bottom:10px">
+      Choisissez un livreur pour voir, en direct, la liste des produits
+      qu'il a VENDUS pendant sa tournée, et la liste des produits ACHETÉS
+      (chargés dans sa camionnette par le gérant).
+    </p>
+    <div class="form-row">
+      <select id="detail-liv-select" style="flex:1;min-width:160px;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none" onchange="chargerDetailLivreur()"></select>
+      <button class="btn btn-blue" style="width:auto" onclick="chargerDetailLivreur()">🔄 Actualiser</button>
+    </div>
+
+    <h4 style="margin:14px 0 6px;color:#1A237E;font-size:13px">🧾 Produits vendus (temps réel)</h4>
+    <table>
+      <thead><tr><th>Date</th><th>Heure</th><th>Produit</th><th>Qté</th><th>Prix</th><th>Total</th><th>Mode</th><th>Client</th></tr></thead>
+      <tbody id="detail-ventes-body"></tbody>
+    </table>
+
+    <h4 style="margin:14px 0 6px;color:#1A237E;font-size:13px">🛍️ Produits achetés (chargés dans la camionnette)</h4>
+    <table>
+      <thead><tr><th>Date</th><th>Heure</th><th>Produit</th><th>Qté</th><th>Sous-total</th></tr></thead>
+      <tbody id="detail-achats-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Positions GPS -->
+  <div class="card">
+    <h3>📍 Positions GPS des livreurs</h3>
+    <table>
+      <thead><tr><th>Livreur</th><th>Latitude</th><th>Longitude</th><th>Date</th><th>Heure</th><th>Carte</th></tr></thead>
+      <tbody id="positions-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Performance des livreurs -->
+  <div class="card">
+    <h3>🏆 Performance des livreurs</h3>
+    <p style="font-size:12px;color:#888;margin-bottom:10px">
+      Outil d'évaluation : compare le chiffre d'affaires généré par chaque
+      livreur (via les chargements de camionnette) sur la période choisie,
+      avec l'évolution jour par jour pour voir s'ils progressent.
+    </p>
+    <div class="form-row">
+      <input id="perf-debut" type="date">
+      <input id="perf-fin" type="date">
+      <button class="btn btn-blue" onclick="chargerPerformanceLivreurs()">🔍 Filtrer</button>
+    </div>
+    <table>
+      <thead><tr><th>Livreur</th><th>Nb chargements</th><th>CA total</th><th>Panier moyen</th><th>Solde dû actuel</th></tr></thead>
+      <tbody id="performance-body"></tbody>
+    </table>
+    <div id="performance-evolution"></div>
+  </div>
+
+  <!-- Journal des chargements -->
+  <div class="card">
+    <h3>🧾 Historique des chargements de camionnette</h3>
+    <div class="form-row">
+      <select id="jlv-select" style="flex:1;min-width:160px;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none"></select>
+      <input id="jlv-debut" type="date">
+      <input id="jlv-fin" type="date">
+      <button class="btn btn-blue" onclick="chargerJournalLivreurs()">🔍 Filtrer</button>
+    </div>
+    <div class="kpis" style="margin-bottom:0">
+      <div class="kpi" style="background:#2E7D32"><p>CA total</p><h2 id="jlv-total">0.00 MAD</h2></div>
+      <div class="kpi" style="background:#1565C0"><p>Nb chargements</p><h2 id="jlv-nb">0</h2></div>
+    </div>
+    <table style="margin-top:8px">
+      <thead><tr><th>Date</th><th>Heure</th><th>Livreur</th><th>Articles</th><th>Total</th><th>Par</th></tr></thead>
+      <tbody id="journal-livreurs-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Bons de commande -->
+  <div class="card">
+    <h3>📝 Bons de commande des livreurs</h3>
+    <p style="font-size:12px;color:#888;margin-bottom:10px">
+      Commandes prises par les livreurs pour leurs clients, à préparer et
+      livrer plus tard. Ces bons ne touchent ni le stock ni le CA.
+    </p>
+    <div class="form-row">
+      <select id="bcg-statut" style="flex:1;min-width:160px;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none" onchange="chargerBonsCommandeGerant()">
+        <option value="">Tous les statuts</option>
+        <option value="en_attente">⏳ En attente</option>
+        <option value="livre">✅ Livré</option>
+      </select>
+      <button class="btn btn-blue" style="width:auto" onclick="chargerBonsCommandeGerant()">🔄 Actualiser</button>
+    </div>
+    <table style="margin-top:8px">
+      <thead><tr><th>Date</th><th>Heure</th><th>Livreur</th><th>Client</th><th>Articles</th><th>Total</th><th>Statut</th><th>Note</th><th></th></tr></thead>
+      <tbody id="bons-commande-body"></tbody>
+    </table>
+  </div>
+</div>
+
+
+<!-- PRODUITS -->
+<div class="tab-content" id="tab-produits">
+
+  <!-- Import / Export Excel -->
+  <div class="card">
+    <h3>📥 Import de produits depuis Excel</h3>
+    <p style="font-size:12px;color:#888;margin-bottom:10px">
+      Importez en une fois une liste de produits depuis un fichier Excel
+      (.xlsx). Les produits dont le nom existe déjà dans le catalogue sont
+      MIS À JOUR (prix, prix d'achat, stock) ; les nouveaux sont AJOUTÉS.
+      Le reste de votre catalogue n'est jamais modifié.
+    </p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <a href="/api/produits/modele_excel" class="btn btn-blue" style="width:auto;text-decoration:none;display:inline-block">⬇️ Télécharger le modèle Excel</a>
+      <input type="file" id="import-excel-input" accept=".xlsx" style="display:none" onchange="importerExcel(this)">
+      <button class="btn btn-green" style="width:auto" onclick="document.getElementById('import-excel-input').click()">📥 Importer un fichier Excel</button>
+    </div>
+    <div id="import-excel-msg" style="margin-top:8px;font-size:13px;font-weight:bold"></div>
+  </div>
+
+  <!-- Formulaire ajout/modification -->
+  <div class="card" id="prod-form-card">
+    <h3 id="prod-form-title">➕ Ajouter un produit</h3>
+
+    <!-- Infos de base -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-bottom:10px">
+      <div>
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Catégorie *</label>
+        <input id="p-cat" placeholder="Ex: Pizza" list="cats-list" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+        <datalist id="cats-list">{% for c in cats %}<option value="{{ c }}">{% endfor %}</datalist>
+      </div>
+      <div style="grid-column:span 2">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Nom du produit *</label>
+        <input id="p-nom" placeholder="Ex: Pizza Margherita" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+      </div>
+      <div>
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Prix de vente (MAD)</label>
+        <input id="p-prix" type="number" step="0.01" placeholder="0.00" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+        <small id="p-marge" style="color:#2E7D32;font-size:11px;display:block;margin-top:2px"></small>
+      </div>
+      <div>
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Prix d'achat (MAD)</label>
+        <input id="p-achat" type="number" step="0.01" placeholder="0.00" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+      </div>
+      <div>
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Stock</label>
+        <input id="p-stock" type="number" placeholder="0" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+      </div>
+      <div>
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Code barre</label>
+        <input id="p-code" placeholder="Ex: 6012345678901" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+      </div>
+      <div>
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Couleur</label>
+        <input id="p-couleur" type="color" value="#FF8C00" style="width:100%;height:42px;padding:3px;border:1.5px solid #ddd;border-radius:7px;cursor:pointer">
+      </div>
+    </div>
+
+    <!-- Image URL -->
+    <div style="margin-bottom:10px">
+      <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">🖼️ Image (URL)</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="p-image" placeholder="https://images.unsplash.com/... ou laisser vide"
+          style="flex:1;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none"
+          oninput="apercuImage()">
+        <img id="p-img-preview" src="" alt="aperçu"
+          style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1.5px solid #ddd;display:none">
+        <button class="btn btn-grey" onclick="document.getElementById('p-image').value='';apercuImage()" style="padding:8px 10px;font-size:12px">✖</button>
+      </div>
+      <div style="font-size:11px;color:#888;margin-top:3px">
+        Conseil : aller sur <b>unsplash.com</b>, chercher le produit, clic droit sur l'image → "Copier l'adresse de l'image"
+      </div>
+    </div>
+    <div style="background:#E8EAF6;border-radius:10px;padding:14px;margin-bottom:10px;border:1.5px solid #9FA8DA">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <div>
+          <b style="font-size:13px;color:#1A237E">🔢 Codes-barres / Variantes de prix</b>
+        </div>
+        <button class="btn btn-blue" onclick="ajouterCodeBarre()" style="padding:5px 12px;font-size:12px">➕ Ajouter une variante</button>
+      </div>
+      <div style="background:#EDE7F6;border-radius:6px;padding:10px;margin-bottom:10px;font-size:12px;color:#4A148C">
+        💡 <b>Exemple : Yaourt</b><br>
+        ▸ Code <b>6001</b> → "Unité" → <b>2 MAD</b> → colonne orange = <b>1</b> (retire 1 du stock)<br>
+        ▸ Code <b>6002</b> → "Pack×6" → <b>11 MAD</b> → colonne orange = <b>6</b> (retire 6 du stock)<br><br>
+        <span style="color:#E65100;font-weight:bold">⚠️ La colonne orange = combien d'unités sont retirées du stock à chaque vente de ce code-barres</span>
+      </div>
+      <!-- En-tête colonnes -->
+      <div id="cb-header" style="display:none"></div>
+      <div id="cb-container"></div>
+      <div id="cb-vide" style="text-align:center;padding:10px;color:#B0BEC5;font-size:12px">
+        Aucune variante — cliquer "➕ Ajouter une variante" si le produit a plusieurs codes-barres
+      </div>
+    </div>
+
+    <!-- Section Recette / Ingrédients consommés -->
+    <div style="background:#FFF3E0;border-radius:10px;padding:14px;margin-bottom:10px;border:1.5px solid #FFB74D">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div>
+          <b style="font-size:13px;color:#E65100">🧾 Recette — Matières premières consommées</b>
+          <span style="font-size:11px;color:#795548;margin-left:8px">— Stock MP déduit automatiquement à chaque vente</span>
+        </div>
+        <button class="btn" style="background:#E65100;padding:5px 12px;font-size:12px" onclick="ajouterLigneRecette()">➕ Ajouter ingrédient</button>
+      </div>
+      <div style="background:#FFF8F0;border-radius:6px;padding:8px;margin-bottom:10px;font-size:12px;color:#795548">
+        💡 Ex : <b>Pizza Margherita</b> consomme → 150g de farine, 100g de sauce tomate, 80g de mozzarella…<br>
+        À chaque vente, ces quantités sont automatiquement déduites du stock des matières premières.
+      </div>
+      <div id="recette-header" style="display:none;grid-template-columns:2fr 120px 100px 40px;gap:6px;margin-bottom:4px;font-size:11px;color:#795548;font-weight:bold">
+        <span style="padding-left:4px">Ingrédient (Matière première)</span>
+        <span style="text-align:center">Quantité utilisée</span>
+        <span style="text-align:center">Unité</span>
+        <span></span>
+      </div>
+      <div id="recette-container"></div>
+      <div id="recette-vide" style="text-align:center;padding:8px;color:#BCAAA4;font-size:12px">Aucun ingrédient lié — stock MP non géré</div>
+    </div>
+
+    <!-- Section Tailles / Variantes -->
+    <div style="background:#F8F9FA;border-radius:10px;padding:14px;margin-bottom:10px;border:1.5px solid #e0e0e0">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div>
+          <b style="font-size:13px;color:#1A237E">📐 Tailles / Variantes / Formats</b>
+          <span style="font-size:11px;color:#546E7A;margin-left:8px">— ex: Small/Large, 26cm/33cm/40cm, 25cl/50cl</span>
+        </div>
+        <button class="btn btn-green" onclick="ajouterLigneTaille()" style="padding:5px 12px;font-size:12px">➕ Ajouter une taille</button>
+      </div>
+
+      <div style="background:#E3F2FD;border-radius:6px;padding:8px;margin-bottom:10px;font-size:12px;color:#1565C0">
+        ℹ️ Si le produit a des tailles/variantes, le <b>Prix de vente</b> ci-dessus devient le prix par défaut.<br>
+        Chaque taille peut avoir son propre prix. Laisser vide = pas de variantes.
+      </div>
+
+      <!-- En-tête colonnes tailles -->
+      <div id="tailles-header" style="display:none;grid-template-columns:1fr 130px 110px 130px 40px;gap:6px;margin-bottom:4px;font-size:11px;color:#546E7A;font-weight:bold">
+        <span style="padding-left:4px">Nom de la taille / variante</span>
+        <span style="text-align:center">Prix de vente</span>
+        <span style="text-align:center">Prix d'achat</span>
+        <span style="text-align:center;color:#1565C0">🔢 Code-barres</span>
+        <span></span>
+      </div>
+
+      <!-- Lignes de tailles -->
+      <div id="tailles-container"></div>
+
+      <div id="tailles-vide" style="text-align:center;padding:10px;color:#B0BEC5;font-size:13px">
+        Aucune variante — Prix unique
+      </div>
+    </div>
+
+    <!-- Section Allergènes -->
+    <div style="background:#FFF8E1;border-radius:10px;padding:14px;margin-bottom:10px;border:1.5px solid #FFD54F">
+      <div style="margin-bottom:8px">
+        <b style="font-size:13px;color:#E65100">⚠️ Allergènes du produit</b>
+        <span style="font-size:11px;color:#795548;margin-left:8px">— s'affiche sur le menu client (QR code)</span>
+      </div>
+      <p style="font-size:12px;color:#795548;margin-bottom:10px">
+        Cochez les allergènes présents dans ce produit. Si la recette est
+        renseignée, les allergènes des ingrédients liés sont automatiquement
+        inclus sur le menu public — ces cases permettent d'ajouter d'éventuels
+        allergènes supplémentaires ou de préciser pour un produit vendu tel quel
+        (épicerie, conserves…).
+      </p>
+      <div id="p-allergenes-zone" style="display:flex;flex-wrap:wrap;gap:8px">
+        {% set allergenes_ref = ["Gluten","Crustacés","Œufs","Poisson","Arachides","Soja","Lait","Fruits à coque","Céleri","Moutarde","Sésame","Sulfites","Lupin","Mollusques"] %}
+        {% for a in allergenes_ref %}
+        <label style="font-size:12.5px;cursor:pointer;display:flex;align-items:center;gap:5px;background:white;padding:5px 10px;border-radius:6px;border:1.3px solid #FFB74D">
+          <input type="checkbox" class="p-allergen-cb" value="{{ a }}"> {{ a }}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Boutons -->
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button class="btn btn-green" id="prod-submit-btn" onclick="soumettreProdul()">➕ Ajouter le produit</button>
+      <button class="btn btn-grey"  id="prod-cancel-btn" onclick="viderFormProduit()" style="display:none">✖ Annuler modification</button>
+    </div>
+    <div id="prod-msg" style="margin-top:8px;font-size:13px;font-weight:bold"></div>
+  </div>
+
+  <!-- Liste produits -->
+  <div class="card">
+    <h3>Liste des produits —
+      <select id="filtre-cat" onchange="chargerProduits()" style="font-size:13px;padding:4px 8px;border:1px solid #ddd;border-radius:6px;margin-left:4px">
+        {% for c in cats %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-grey" onclick="chargerProduits()" style="padding:4px 10px;font-size:11px;margin-left:8px">🔄</button>
+      <input id="prod-search" placeholder="🔍 Filtrer par nom/code…" oninput="_filtrerProdTable(this.value)"
+        style="font-size:13px;padding:5px 10px;border:1px solid #ddd;border-radius:6px;margin-left:8px;width:220px">
+    </h3>
+    <div id="prod-count" style="font-size:12px;color:#888;margin-bottom:6px"></div>
+    <table>
+      <thead><tr><th>Nom</th><th>Prix</th><th>Achat</th><th>Stock</th><th>Variantes</th><th>Code</th><th>Actions</th></tr></thead>
+      <tbody id="prod-body"></tbody>
+    </table>
+    <div id="prod-pagination" style="margin-top:10px;text-align:center"></div>
+  </div>
+
+  <!-- Catégories -->
+  <div class="card">
+    <h3>📂 Catégories</h3>
+    <div class="form-row">
+      <input id="new-cat" placeholder="Nom de la nouvelle catégorie">
+      <button class="btn btn-green" onclick="ajouterCat()">➕ Ajouter</button>
+    </div>
+    <div id="cats-list-disp" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
+      {% for c in cats %}
+      <span style="background:#263238;color:white;padding:4px 12px;border-radius:20px;font-size:12px">
+        {{ c }} <a href="#" style="color:#EF9A9A;text-decoration:none" onclick="supprimerCat('{{ c }}')">✖</a>
+      </span>{% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- STOCK -->
+<div class="tab-content" id="tab-stock">
+
+  <!-- 🔍 Recherche produit -->
+  <div class="card" style="margin-bottom:10px">
+    <h3>🔍 Rechercher un produit</h3>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+      <input id="stock-search" placeholder="Nom du produit ou code-barres…"
+        style="flex:1;min-width:200px;padding:10px;border:1.5px solid #ddd;border-radius:8px;font-size:14px;outline:none"
+        oninput="rechercherProduitStock(this.value)">
+      <button class="btn btn-grey" onclick="document.getElementById('stock-search').value='';rechercherProduitStock('')">✖ Effacer</button>
+    </div>
+    <div id="stock-search-result" style="margin-top:10px"></div>
+  </div>
+
+  <!-- 🏷️ Générateur de codes-barres -->
+  <div class="card" style="margin-bottom:10px">
+    <h3>🏷️ Générer un code-barres</h3>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+      <input id="cb-gen-search" placeholder="Nom du produit…" list="cb-gen-list"
+        style="flex:1;min-width:200px;padding:10px;border:1.5px solid #ddd;border-radius:8px;font-size:14px;outline:none"
+        oninput="cb_gen_filtrer(this.value)">
+      <datalist id="cb-gen-list">
+        {% for c,pl in data.catalogue.items() %}{% for p in pl %}
+        <option value="{{ p.nom }}">{{ p.code_barre }}</option>
+        {% endfor %}{% endfor %}
+      </datalist>
+      <button class="btn btn-blue" onclick="genererCodeBarre()">🏷️ Générer</button>
+      <button class="btn btn-green" onclick="imprimerCodeBarre()">🖨️ Imprimer</button>
+    </div>
+
+    <!-- Zone affichage CB -->
+    <div id="cb-gen-zone" style="display:none;margin-top:16px;text-align:center">
+      <div style="background:#fff;border:1.5px solid #ddd;border-radius:10px;padding:16px;display:inline-block;min-width:220px">
+        <div id="cb-gen-nom" style="font-weight:bold;font-size:15px;margin-bottom:8px"></div>
+        <canvas id="cb-gen-canvas" style="display:block;margin:0 auto"></canvas>
+        <div id="cb-gen-code" style="font-size:12px;color:#546E7A;margin-top:6px;font-family:monospace"></div>
+        <div id="cb-gen-prix" style="font-size:13px;font-weight:bold;color:#1A237E;margin-top:4px"></div>
+      </div>
+      <!-- Multi codes-barres du même produit -->
+      <div id="cb-gen-variantes" style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center"></div>
+    </div>
+  </div>
+
+  <!-- 📦 Tableau stock -->
+  <div class="card">
+    <h3>📦 État du stock</h3>
+    <button class="btn btn-blue" onclick="chargerStock()" style="margin-bottom:10px">🔄 Rafraîchir</button>
+    <table><thead><tr><th>Catégorie</th><th>Produit</th><th>Stock</th><th>Statut</th><th>Action</th></tr></thead>
+    <tbody id="stock-body"></tbody></table>
+  </div>
+</div>
+
+<!-- ACHATS -->
+<div class="tab-content" id="tab-achats">
+  <div class="card">
+    <h3>➕ Nouvel achat</h3>
+    <div class="form-row">
+      <input id="a-date" type="date" value="{{ today }}">
+      <input id="a-fourn" placeholder="Fournisseur" list="fourn-list" onchange="suggererPrixAchat()">
+      <datalist id="fourn-list">{% for f in data.fournisseurs %}<option value="{{ f.nom }}">{% endfor %}</datalist>
+      <input id="a-produit" placeholder="Produit" list="prod-list" onchange="suggererPrixAchat()">
+      <datalist id="prod-list">{% for c,pl in data.catalogue.items() %}{% for p in pl %}<option value="{{ p.nom }}">{% endfor %}{% endfor %}</datalist>
+      <input id="a-qte" type="number" step="0.01" placeholder="Qté" value="1">
+      <input id="a-prix" type="number" step="0.01" placeholder="Prix unit.">
+      <input id="a-note" placeholder="Note">
+    </div>
+    <div id="a-prix-suggere" style="font-size:12px;color:#1565C0;min-height:16px;margin-bottom:6px"></div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <label style="font-size:13px;cursor:pointer"><input type="checkbox" id="a-stock" checked> Mettre à jour le stock</label>
+      <button class="btn btn-green" onclick="ajouterAchat()">✔ Enregistrer</button>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Journal des achats</h3>
+    <table><thead><tr><th>Date</th><th>Fournisseur</th><th>Produit</th><th>Qté</th><th>P.U.</th><th>Total</th><th>Note</th></tr></thead>
+    <tbody id="achats-body"></tbody></table>
+  </div>
+  <div class="card">
+    <h3>🏭 Fournisseurs</h3>
+    <div class="form-row">
+      <input id="f-nom" placeholder="Nom / Société">
+      <input id="f-tel" placeholder="Téléphone">
+      <input id="f-email" placeholder="Email">
+      <input id="f-adr" placeholder="Adresse">
+      <button class="btn btn-green" onclick="ajouterFournisseur()">➕ Ajouter</button>
+    </div>
+    <table style="margin-top:8px"><thead><tr><th>Nom</th><th>Téléphone</th><th>Email</th><th>Adresse</th><th>Action</th></tr></thead>
+    <tbody id="fourn-body">{% for f in data.fournisseurs %}<tr><td>{{ f.nom }}</td><td>{{ f.telephone }}</td><td>{{ f.email }}</td><td>{{ f.adresse }}</td><td><button class="btn btn-red" style="padding:4px 8px;font-size:11px" onclick="supprimerFournisseur('{{ f.id }}','{{ f.nom|e }}')">🗑</button></td></tr>{% endfor %}</tbody></table>
+  </div>
+
+  <!-- Chèques fournisseurs -->
+  <div class="card">
+    <h3>📝 Paiements fournisseurs par chèque</h3>
+    <div class="form-row">
+      <input id="ch-fourn" placeholder="Fournisseur" list="fourn-list">
+      <input id="ch-numero" placeholder="N° de chèque">
+      <input id="ch-montant" type="number" step="0.01" placeholder="Montant (MAD)">
+    </div>
+    <div class="form-row">
+      <div style="flex:1;min-width:140px">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Date d'émission</label>
+        <input id="ch-emission" type="date" value="{{ today }}">
+      </div>
+      <div style="flex:1;min-width:140px">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Date d'échéance (date du chèque)</label>
+        <input id="ch-echeance" type="date">
+      </div>
+      <input id="ch-note" placeholder="Note (optionnel)" style="flex:2">
+    </div>
+    <button class="btn btn-green" onclick="ajouterCheque()">➕ Enregistrer le chèque</button>
+
+    <table style="margin-top:12px">
+      <thead><tr>
+        <th>Fournisseur</th><th>N° Chèque</th><th>Montant</th>
+        <th>Émission</th><th>Échéance</th><th>Statut</th><th>Note</th><th>Action</th>
+      </tr></thead>
+      <tbody id="cheques-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- UTILISATEURS -->
+<div class="tab-content" id="tab-utilisateurs">
+
+  <!-- Formulaire ajouter/modifier -->
+  <div class="card" id="user-form-card">
+    <h3 id="user-form-title">➕ Ajouter un utilisateur</h3>
+    <div class="form-row">
+      <input id="u-login" placeholder="Identifiant (ex: ahmed)">
+      <input id="u-nom"   placeholder="Nom complet">
+    </div>
+    <div class="form-row">
+      <input id="u-mdp"  type="password" placeholder="Code PIN (laisser vide = pas de changement)">
+      <select id="u-role">
+        <option value="vendeur">👤 Vendeur</option>
+        <option value="livreur">🛵 Livreur</option>
+        <option value="gerant">⚙️ Gérant</option>
+        <option value="cuisine">🍳 Cuisine</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:4px">
+      <button class="btn btn-green" id="user-form-btn" onclick="soumettreUser()">➕ Ajouter</button>
+      <button class="btn btn-grey"  id="user-cancel-btn" onclick="annulerEditUser()" style="display:none">✖ Annuler</button>
+    </div>
+    <div id="user-msg" style="margin-top:8px;font-size:13px;font-weight:bold"></div>
+  </div>
+
+  <!-- Tableau des utilisateurs -->
+  <div class="card">
+    <h3>👥 Utilisateurs</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Login</th>
+          <th>Nom</th>
+          <th>Rôle</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="users-body">
+        {% for l,u in data.utilisateurs.items() %}
+        <tr id="tr-{{ l }}">
+          <td><b>{{ l }}</b></td>
+          <td>{{ u.nom }}</td>
+          <td>
+            <span style="background:{% if u.role=='gerant' %}#FFF3E0{% elif u.role=='cuisine' %}#EDE7F6{% else %}#E8F5E9{% endif %};
+                         color:{% if u.role=='gerant' %}#E65100{% elif u.role=='cuisine' %}#6A1B9A{% else %}#2E7D32{% endif %};
+                         padding:3px 10px;border-radius:10px;font-size:11px;font-weight:bold">
+              {% if u.role=='gerant' %}⚙️ GÉRANT{% elif u.role=='cuisine' %}🍳 CUISINE{% else %}👤 VENDEUR{% endif %}
+            </span>
+          </td>
+          <td style="white-space:nowrap">
+            <button class="btn btn-blue"  style="padding:5px 10px;font-size:11px;margin-right:4px"
+              onclick="editerUser('{{ l }}','{{ u.nom }}','{{ u.role }}')">✏️ Modifier</button>
+            <button class="btn btn-red"   style="padding:5px 10px;font-size:11px"
+              onclick="supprimerUser('{{ l }}')">🗑</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- TICKET -->
+<div class="tab-content" id="tab-ticket">
+
+  <!-- Section 1 : Infos commerce -->
+  <div class="card">
+    <h3>🏪 Informations du commerce</h3>
+    <div class="form-row">
+      <div style="flex:1;min-width:200px">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Nom du commerce *</label>
+        <input id="t-nom" placeholder="Ex: Restaurant Chez Ali" value="{{ data.config_ticket.nom_commerce }}">
+      </div>
+      <div style="flex:1;min-width:200px">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Slogan</label>
+        <input id="t-slogan" placeholder="Ex: Le meilleur de la ville" value="{{ data.config_ticket.get('slogan','') }}">
+      </div>
+    </div>
+    <div class="form-row">
+      <div style="flex:2;min-width:200px">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Adresse</label>
+        <input id="t-adr" placeholder="Ex: 12 Rue Mohamed V" value="{{ data.config_ticket.adresse }}">
+      </div>
+      <div style="flex:1;min-width:140px">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Ville</label>
+        <input id="t-ville" placeholder="Ex: Casablanca" value="{{ data.config_ticket.get('ville','') }}">
+      </div>
+    </div>
+    <div class="form-row">
+      <div style="flex:1">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Téléphone</label>
+        <input id="t-tel" placeholder="Ex: 0522-123456" value="{{ data.config_ticket.telephone }}">
+      </div>
+      <div style="flex:1">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Email</label>
+        <input id="t-email" placeholder="Ex: contact@resto.ma" value="{{ data.config_ticket.get('email','') }}">
+      </div>
+      <div style="flex:1">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Site web</label>
+        <input id="t-site" placeholder="Ex: www.resto.ma" value="{{ data.config_ticket.get('site_web','') }}">
+      </div>
+    </div>
+    <div class="form-row">
+      <div style="flex:1">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">ICE (Maroc)</label>
+        <input id="t-ice" placeholder="Ex: 001234567000012" value="{{ data.config_ticket.get('ice','') }}">
+      </div>
+      <div style="flex:1">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Registre de Commerce</label>
+        <input id="t-rc" placeholder="Ex: 12345 Casablanca" value="{{ data.config_ticket.get('rc','') }}">
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 2 : Ticket thermique -->
+  <div class="card">
+    <h3>🧾 Ticket Thermique (Imprimante Caisse)</h3>
+    <div class="form-row">
+      <div style="flex:1">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Message en haut du ticket</label>
+        <input id="t-msghaut" placeholder="Ex: BIENVENUE !" value="{{ data.config_ticket.get('message_haut','') }}">
+      </div>
+      <div style="flex:1">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Message en bas du ticket</label>
+        <input id="t-msg" placeholder="Ex: Merci pour votre visite !" value="{{ data.config_ticket.message_bas }}">
+      </div>
+    </div>
+    <div class="form-row" style="align-items:flex-end">
+      <div>
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Format papier</label>
+        <select id="t-fmt" style="padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+          {% for fmt in ['58mm','80mm'] %}
+          <option value="{{ fmt }}" {% if data.config_ticket.format_ticket == fmt %}selected{% endif %}>{{ fmt }} {% if fmt=='58mm' %}— 24 colonnes{% else %}— 42 colonnes{% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px">
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:5px">
+        <input type="checkbox" id="t-logo" {% if data.config_ticket.afficher_logo %}checked{% endif %}> En-tête commerce
+      </label>
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:5px">
+        <input type="checkbox" id="t-date" {% if data.config_ticket.afficher_date %}checked{% endif %}> Date et heure
+      </label>
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:5px">
+        <input type="checkbox" id="t-serv" {% if data.config_ticket.afficher_serveur %}checked{% endif %}> Nom du vendeur
+      </label>
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:5px">
+        <input type="checkbox" id="t-sep" {% if data.config_ticket.get('afficher_separateur',True) %}checked{% endif %}> Séparateurs (===)
+      </label>
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:5px">
+        <input type="checkbox" id="t-notes" {% if data.config_ticket.get('afficher_notes_cuisine',True) %}checked{% endif %}> 📝 Notes cuisine sur le ticket
+      </label>
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:5px">
+        <input type="checkbox" id="t-qr-menu" {% if data.config_ticket.get('afficher_qr_menu',False) %}checked{% endif %}> 📱 QR code menu sur le ticket
+      </label>
+    </div>
+
+    <!-- QR code du menu public -->
+    <div style="margin-top:16px;padding:14px;background:#F5F5F5;border-radius:8px">
+      <h4 style="margin-bottom:6px;color:#1A237E;font-size:13px">📱 QR Code — Menu public</h4>
+      <p style="font-size:12px;color:#888;margin-bottom:10px">
+        Ce QR code pointe vers une page web publique (sans connexion requise)
+        qui affiche votre catalogue avec les prix et les allergènes. Idéal à
+        imprimer pour les tables, la vitrine, ou à coller sur le ticket.
+      </p>
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+        <div id="qr-menu-canvas-zone" style="background:white;padding:10px;border-radius:8px;border:1px solid #ddd;width:180px;height:180px;display:flex;align-items:center;justify-content:center">
+          <div id="qr-menu-div"></div>
+        </div>
+        <div style="flex:1;min-width:200px">
+          <div style="font-size:12px;color:#666;margin-bottom:8px;word-break:break-all" id="qr-menu-url">…</div>
+          <button class="btn btn-blue" style="width:auto" onclick="imprimerQrMenu()">🖨️ Imprimer ce QR code</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TVA -->
+    <div style="margin-top:12px;padding:10px;background:#F5F5F5;border-radius:8px">
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:bold">
+        <input type="checkbox" id="t-tva" {% if data.config_ticket.get('afficher_tva',False) %}checked{% endif %} onchange="toggleTVA()">
+        Afficher la TVA sur le ticket
+      </label>
+      <div id="t-tva-zone" style="margin-top:8px;display:{% if data.config_ticket.get('afficher_tva',False) %}flex{% else %}none{% endif %};align-items:center;gap:8px">
+        <label style="font-size:13px">Taux TVA :</label>
+        <input id="t-taux" type="number" value="{{ data.config_ticket.get('taux_tva',20) }}" style="width:80px;padding:6px;border:1px solid #ddd;border-radius:6px;font-size:13px">
+        <span style="font-size:13px;color:#546E7A">%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 3 : Facture A4/A5 -->
+  <div class="card">
+    <h3>📄 Facture A4 / A5</h3>
+    <div class="form-row">
+      <div style="flex:1">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Titre de la facture</label>
+        <input id="t-factitle" placeholder="FACTURE / REÇU" value="{{ data.config_ticket.get('facture_titre','FACTURE / REÇU') }}">
+      </div>
+    </div>
+    <div class="form-row">
+      <div style="flex:1">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Conditions de paiement</label>
+        <input id="t-cond" placeholder="Ex: Paiement à réception." value="{{ data.config_ticket.get('facture_conditions','') }}">
+      </div>
+      <div style="flex:1">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">RIB / Coordonnées bancaires</label>
+        <input id="t-rib" placeholder="Ex: 007 123 0000123456 56" value="{{ data.config_ticket.get('facture_rib','') }}">
+      </div>
+    </div>
+
+    <!-- Générer facture depuis journal -->
+    <div style="margin-top:10px;padding:10px;background:#E3F2FD;border-radius:8px">
+      <p style="font-size:13px;color:#1565C0;font-weight:bold;margin-bottom:8px">📋 Générer une facture depuis le journal :</p>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select id="t-vente-sel" style="flex:1;min-width:200px;padding:8px;border:1.5px solid #ddd;border-radius:7px;font-size:12px;outline:none">
+          <option value="">-- Choisir une vente --</option>
+          {% for v in data.journal[-20:]|reverse %}
+          <option value="{{ v.id }}">{{ v.date }} {{ v.heure }} — {{ v.vendeur }} — {{ v.total }} MAD</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-blue" onclick="genererFacture()" style="padding:8px 14px;font-size:12px">📄 Générer Facture</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 3.5 : Bon de cuisine -->
+  <div class="card">
+    <h3>🍳 Bon de Cuisine (Imprimante Cuisine)</h3>
+    <div class="form-row">
+      <div style="flex:1">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Titre du bon</label>
+        <input id="t-cuis-titre" placeholder="BON DE CUISINE" value="{{ data.config_ticket.get('cuisine_titre','BON DE CUISINE') }}">
+      </div>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px">
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:5px">
+        <input type="checkbox" id="t-cuis-commerce" {% if data.config_ticket.get('cuisine_afficher_commerce',False) %}checked{% endif %}> 🏪 Nom du commerce
+      </label>
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:5px">
+        <input type="checkbox" id="t-cuis-table" {% if data.config_ticket.get('cuisine_afficher_table',True) %}checked{% endif %}> 🪑 Numéro de table
+      </label>
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:5px">
+        <input type="checkbox" id="t-cuis-id" {% if data.config_ticket.get('cuisine_afficher_id',False) %}checked{% endif %}> # Numéro de commande
+      </label>
+    </div>
+    <p style="font-size:11px;color:#888;margin-top:8px">
+      Date/heure, nom du vendeur et notes par article suivent les réglages du ticket client ci-dessus (sections "Date et heure", "Nom du vendeur" et "Notes cuisine sur le ticket").
+    </p>
+  </div>
+
+  <!-- Section 4 : Aperçu + Boutons -->
+  <div class="card">
+    <h3>👁️ Aperçu du ticket client
+      <button class="btn btn-grey" onclick="apercuTicket()" style="padding:5px 12px;font-size:11px;margin-left:10px">🔄 Actualiser l'aperçu</button>
+    </h3>
+    <pre id="t-apercu" style="background:#212121;color:#E0E0E0;padding:14px;border-radius:8px;font-family:'Courier New',monospace;font-size:12px;overflow-x:auto;white-space:pre;max-height:400px;overflow-y:auto">Cliquez sur "Actualiser l'aperçu"…</pre>
+  </div>
+
+  <!-- Section 4.5 : Aperçu bon de cuisine -->
+  <div class="card">
+    <h3>👁️ Aperçu du bon de cuisine
+      <button class="btn btn-grey" onclick="apercuTicket()" style="padding:5px 12px;font-size:11px;margin-left:10px">🔄 Actualiser l'aperçu</button>
+    </h3>
+    <pre id="t-apercu-cuisine" style="background:#212121;color:#E0E0E0;padding:14px;border-radius:8px;font-family:'Courier New',monospace;font-size:12px;overflow-x:auto;white-space:pre;max-height:400px;overflow-y:auto">Cliquez sur "Actualiser l'aperçu"…</pre>
+  </div>
+
+  <div style="display:flex;gap:10px;padding:0 0 16px 0">
+    <button class="btn btn-green" onclick="sauvegarderTicket()">💾 Enregistrer</button>
+    <button class="btn btn-grey"  onclick="apercuTicket()">👁️ Aperçu</button>
+  </div>
+  <div id="t-msg-save" style="font-size:13px;font-weight:bold;margin-bottom:12px"></div>
+
+</div><!-- /tab-ticket -->
+
+<!-- IMPRIMANTES -->
+<div class="tab-content" id="tab-imprimantes">
+
+  <!-- Imprimantes Windows détectées -->
+  <div class="card">
+    <h3>🖥️ Imprimantes installées sur cet ordinateur
+      <button class="btn btn-grey" onclick="detecterImprimantes()" style="padding:4px 10px;font-size:11px;margin-left:8px">🔄 Détecter</button>
+    </h3>
+    <div id="win-printers-status" style="font-size:13px;color:#546E7A;margin-bottom:8px">Cliquez sur Détecter…</div>
+    <div id="win-printers-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"></div>
+    <div style="background:#FFF9C4;border-radius:8px;padding:10px;font-size:12px;color:#F57F17;margin-top:8px">
+      ⚠️ Si aucune imprimante apparaît : <code>pip install pywin32</code> puis redémarrez le serveur.
+    </div>
+  </div>
+
+  <!-- Formulaire ajout -->
+  <div class="card">
+    <h3 id="imp-form-title">➕ Configurer une imprimante</h3>
+    <div style="background:#E3F2FD;border-radius:8px;padding:10px;margin-bottom:12px;font-size:12px;color:#1565C0">
+      <b>ℹ️ Explication :</b><br>
+      • <b>🟢 CAISSE (CLIENT)</b> : imprime le ticket complet avec les prix<br>
+      • <b>🟠 CUISINE</b> : imprime un bon de préparation sans prix<br>
+      • Vous pouvez configurer <b>plusieurs imprimantes cuisine</b> (une par cuisine / zone)<br>
+      • Chaque cuisine peut recevoir uniquement certaines catégories
+    </div>
+
+    <!-- Nom personnalisé -->
+    <div class="form-row">
+      <input id="im-nom" placeholder="Nom (ex: Caisse principale, Cuisine chaude, Bar…)" style="flex:2">
+      <select id="im-type" style="flex:1;min-width:200px;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+        <option value="client">🟢 CAISSE — Ticket client avec prix</option>
+        <option value="cuisine">🟠 CUISINE — Bon préparation sans prix</option>
+      </select>
+    </div>
+
+    <!-- Sélection imprimante Windows -->
+    <div style="margin-bottom:10px">
+      <label style="font-size:13px;color:#555;display:block;margin-bottom:6px;font-weight:bold">
+        🖨️ Choisir l'imprimante installée sur l'ordinateur :
+      </label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <select id="im-win-select" style="flex:1;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+          <option value="">-- Cliquez sur Détecter d'abord --</option>
+        </select>
+        <button class="btn btn-grey" onclick="detecterImprimantes()" style="padding:9px 14px;white-space:nowrap">🔄 Détecter</button>
+      </div>
+      <p id="im-win-info" style="font-size:11px;color:#2E7D32;margin-top:4px"></p>
+    </div>
+
+    <!-- Description -->
+    <div class="form-row">
+      <input id="im-desc" placeholder="Description (optionnel — ex: Salle 1, Terrasse…)">
+    </div>
+
+    <!-- Catégories pour cuisine -->
+    <div id="im-cats-section" style="margin-bottom:10px;display:none">
+      <label style="font-size:13px;color:#555;display:block;margin-bottom:6px;font-weight:bold">
+        📂 Catégories à envoyer à cette cuisine (laisser vide = toutes) :
+      </label>
+      <div id="im-cats-wrap" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:4px">
+        <input type="checkbox" id="im-actif" checked> Active
+      </label>
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:5px" title="Coupe automatique du papier après chaque ticket (ESC/POS GS V)">
+        <input type="checkbox" id="im-cutter" checked> ✂️ Cutter auto
+      </label>
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:5px" title="Bip sonore à chaque impression">
+        <input type="checkbox" id="im-beep"> 🔔 Bip sonore
+      </label>
+      <button class="btn btn-green" id="imp-submit-btn" onclick="soumettreImprimante()">➕ Enregistrer</button>
+      <button class="btn btn-grey" id="imp-cancel-btn" onclick="annulerEditImprimante()" style="display:none">✖ Annuler</button>
+    </div>
+    <div id="imp-msg" style="margin-top:8px;font-size:13px;font-weight:bold"></div>
+  </div>
+
+  <!-- Liste des imprimantes configurées -->
+  <div class="card">
+    <h3>📋 Imprimantes configurées
+      <button class="btn btn-grey" onclick="chargerImprimantes()" style="padding:4px 10px;font-size:11px;margin-left:8px">🔄</button>
+    </h3>
+    <div id="imp-list"><p style="color:#888;font-size:13px;padding:10px">Chargement…</p></div>
+  </div>
+</div>
+
+
+<!-- TPE -->
+<div class="tab-content" id="tab-tpe">
+  <div class="card">
+    <h3>💳 Terminal de Paiement Électronique (TPE)</h3>
+    <div style="background:#E3F2FD;border-radius:8px;padding:12px;margin-bottom:14px;font-size:12px;color:#1565C0">
+      <b>ℹ️ Liaison caisse ↔ TPE :</b><br>
+      • Configurez ici les paramètres de votre terminal bancaire<br>
+      • Types supportés : <b>Ingenico</b>, <b>Verifone</b>, <b>SumUp</b>, <b>Stripe Terminal</b><br>
+      • La connexion se fait via IP réseau (TPE sur le même WiFi que le PC)<br>
+      • Le montant sera automatiquement envoyé au TPE lors de la validation
+    </div>
+
+    <div class="form-row" style="margin-bottom:12px">
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:bold">
+        <input type="checkbox" id="tpe-actif" onchange="toggleTPE()">
+        Activer la liaison TPE
+      </label>
+    </div>
+
+    <div id="tpe-config-zone">
+      <div class="form-row">
+        <select id="tpe-type" style="flex:1;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+          <option value="ingenico">🏦 Ingenico (réseau)</option>
+          <option value="verifone">🏦 Verifone (réseau)</option>
+          <option value="sumup">📱 SumUp (Bluetooth)</option>
+          <option value="stripe">💳 Stripe Terminal</option>
+          <option value="autre">🔌 Autre / Manuel</option>
+        </select>
+        <input id="tpe-desc" placeholder="Description (ex: TPE Salle, TPE Terrasse)" style="flex:2">
+      </div>
+      <div class="form-row">
+        <input id="tpe-ip"   placeholder="Adresse IP du TPE (ex: 192.168.1.50)" style="flex:2">
+        <input id="tpe-port" placeholder="Port (ex: 9101)"     style="flex:1">
+      </div>
+      <div class="form-row">
+        <input id="tpe-serie" placeholder="Numéro de série">
+        <input id="tpe-mid"   placeholder="MID (Merchant ID)">
+      </div>
+
+      <div style="background:#FFF9C4;border-radius:8px;padding:10px;margin-bottom:12px;font-size:12px;color:#F57F17">
+        <b>⚠️ Pré-requis :</b> Le TPE doit être configuré en mode <b>Caisse Intégrée</b> par votre banque.<br>
+        Contactez votre conseiller bancaire pour activer le protocole <b>TeliumPass</b> ou <b>Nexo Retailer</b>.
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-green" onclick="sauvegarderTPE()">💾 Enregistrer</button>
+        <button class="btn btn-blue"  onclick="testerTPE()">🔌 Tester la connexion</button>
+      </div>
+      <div id="tpe-msg" style="margin-top:8px;font-size:13px;font-weight:bold"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>📊 Sauvegarde automatique Excel</h3>
+    <div style="background:#E8F5E9;border-radius:8px;padding:12px;margin-bottom:12px;font-size:13px;color:#2E7D32">
+      ✅ Une sauvegarde Excel est générée automatiquement <b>chaque nuit à minuit</b> dans le dossier <code>sauvegardes/</code> du serveur.
+    </div>
+    <p style="font-size:13px;color:#546E7A;margin-bottom:10px">Télécharger manuellement :</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-green" onclick="telechargerExcelAujourdhui()">📥 Excel Aujourd'hui</button>
+      <button class="btn btn-blue"  onclick="telechargerExcelMois()">📥 Excel Ce mois</button>
+      <button class="btn btn-grey"  onclick="telechargerExcelTout()">📥 Excel Tout</button>
+    </div>
+    <div style="margin-top:10px;font-size:12px;color:#546E7A">
+      💡 Pour installer openpyxl : <code>pip install openpyxl</code>
+    </div>
+  </div>
+</div>
+
+<!-- MATIÈRES PREMIÈRES -->
+<div class="tab-content" id="tab-mp">
+
+  <!-- Ajouter / Modifier MP -->
+  <div class="card" id="mp-form-card">
+    <h3 id="mp-form-title">➕ Ajouter une matière première</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-bottom:10px">
+      <div style="grid-column:span 2">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Nom *</label>
+        <input id="mp-nom" placeholder="Ex: Viande hachée, Farine, Mozzarella…" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+      </div>
+      <div>
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Catégorie</label>
+        <input id="mp-cat" placeholder="Ex: Viandes, Légumes, Épices" list="mp-cats-list" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+        <datalist id="mp-cats-list">
+          <option value="Viandes"><option value="Légumes"><option value="Fruits"><option value="Épices">
+          <option value="Laitages"><option value="Farines & Pâtes"><option value="Huiles & Sauces"><option value="Boissons">
+        </datalist>
+      </div>
+      <div>
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Unité de mesure</label>
+        <select id="mp-unite" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+          <option value="kg">kg (kilogramme)</option>
+          <option value="g">g (gramme)</option>
+          <option value="L">L (litre)</option>
+          <option value="cl">cl (centilitre)</option>
+          <option value="ml">ml (millilitre)</option>
+          <option value="unité">unité (pièce)</option>
+          <option value="sachet">sachet</option>
+          <option value="boîte">boîte</option>
+          <option value="portion">portion</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Stock actuel</label>
+        <input id="mp-stock" type="number" step="0.001" placeholder="0" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+      </div>
+      <div>
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Seuil d'alerte</label>
+        <input id="mp-seuil" type="number" step="0.001" placeholder="1" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+        <small style="color:#546E7A;font-size:11px">Alerte si stock ≤ ce seuil</small>
+      </div>
+      <div>
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Prix/unité (MAD)</label>
+        <input id="mp-prix" type="number" step="0.01" placeholder="0.00" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+      </div>
+      <div>
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Fournisseur</label>
+        <input id="mp-fourn" placeholder="Nom du fournisseur" list="fourn-mp-list" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+        <datalist id="fourn-mp-list">{% for f in data.fournisseurs %}<option value="{{ f.nom }}">{% endfor %}</datalist>
+      </div>
+    </div>
+
+    <!-- Allergènes de l'ingrédient -->
+    <div style="background:#FFF8E1;border-radius:10px;padding:14px;margin-bottom:10px;border:1.5px solid #FFD54F">
+      <div style="margin-bottom:8px">
+        <b style="font-size:13px;color:#E65100">⚠️ Allergènes de cet ingrédient</b>
+        <span style="font-size:11px;color:#795548;margin-left:8px">— transmis à tous les produits qui l'utilisent dans leur recette</span>
+      </div>
+      <div id="mp-allergenes-zone" style="display:flex;flex-wrap:wrap;gap:8px">
+        {% set allergenes_ref = ["Gluten","Crustacés","Œufs","Poisson","Arachides","Soja","Lait","Fruits à coque","Céleri","Moutarde","Sésame","Sulfites","Lupin","Mollusques"] %}
+        {% for a in allergenes_ref %}
+        <label style="font-size:12.5px;cursor:pointer;display:flex;align-items:center;gap:5px;background:white;padding:5px 10px;border-radius:6px;border:1.3px solid #FFB74D">
+          <input type="checkbox" class="mp-allergen-cb" value="{{ a }}"> {{ a }}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-green" id="mp-submit-btn" onclick="soumettreMP()">➕ Ajouter</button>
+      <button class="btn btn-grey"  id="mp-cancel-btn" onclick="annulerEditMP()" style="display:none">✖ Annuler</button>
+    </div>
+    <div id="mp-msg" style="margin-top:8px;font-size:13px;font-weight:bold"></div>
+  </div>
+
+  <!-- Approvisionnement rapide -->
+  <div class="card">
+    <h3>📦 Approvisionnement (Réception livraison)</h3>
+    <div style="background:#E8F5E9;border-radius:8px;padding:10px;margin-bottom:10px;font-size:12px;color:#2E7D32">
+      ✅ Enregistrez une livraison pour augmenter le stock d'une matière première.<br>
+      L'opération est automatiquement enregistrée dans le journal des achats.
+    </div>
+    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+      <div style="flex:2;min-width:180px">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Matière première</label>
+        <select id="appro-ing" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+          <option value="">-- Choisir --</option>
+        </select>
+      </div>
+      <div style="flex:1;min-width:100px">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Quantité reçue</label>
+        <input id="appro-qte" type="number" step="0.001" placeholder="0" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+      </div>
+      <div style="flex:1;min-width:120px">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Prix unitaire (MAD)</label>
+        <input id="appro-prix" type="number" step="0.01" placeholder="0.00" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+      </div>
+      <div style="flex:1;min-width:140px">
+        <label style="font-size:11px;color:#666;display:block;margin-bottom:3px">Fournisseur</label>
+        <input id="appro-fourn" placeholder="Nom fournisseur" list="fourn-mp-list" style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+      </div>
+      <button class="btn btn-green" onclick="approvisionnement()" style="white-space:nowrap">📥 Enregistrer livraison</button>
+    </div>
+    <div id="appro-msg" style="margin-top:8px;font-size:13px;font-weight:bold"></div>
+  </div>
+
+  <!-- Liste des MP -->
+  <div class="card">
+    <h3>🥩 Stock des Matières Premières
+      <button class="btn btn-grey" onclick="chargerMP()" style="padding:4px 10px;font-size:11px;margin-left:8px">🔄</button>
+    </h3>
+    <table>
+      <thead><tr><th>Nom</th><th>Catégorie</th><th>Stock actuel</th><th>Unité</th><th>Alerte si ≤</th><th>Prix/u</th><th>Fournisseur</th><th>Actions</th></tr></thead>
+      <tbody id="mp-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Mouvements de stock MP -->
+  <div class="card">
+    <h3>📋 Historique mouvements stock MP</h3>
+    <table>
+      <thead><tr><th>Date</th><th>Matière première</th><th>Qté</th><th>Prix</th><th>Fournisseur</th></tr></thead>
+      <tbody id="mp-mouvements"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- TABLES GÉRANT -->
+<div class="tab-content" id="tab-tables_gerant">
+  <div class="card">
+    <h3>🪑 Gestion des Tables
+      <button class="btn btn-grey" onclick="chargerTablesGerant()" style="padding:4px 10px;font-size:11px;margin-left:8px">🔄 Rafraîchir</button>
+    </h3>
+
+    <!-- Créer tables -->
+    <div style="display:flex;gap:8px;margin-bottom:14px;align-items:center;flex-wrap:wrap">
+      <input id="gt-new-table" placeholder="Nom de table (ex: 1, 2, Terrasse 1, Bar…)"
+             style="flex:1;min-width:180px;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+      <button class="btn btn-green" onclick="creerTableGerant()">➕ Créer la table</button>
+    </div>
+
+    <!-- Grille tables -->
+    <div id="gt-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px"></div>
+    <div id="gt-vide" style="text-align:center;padding:20px;color:#888;display:none">Aucune table configurée.</div>
+  </div>
+</div>
+
+<script>
+const today = new Date().toISOString().split("T")[0];
+
+// ===== TOAST (notification discrète sans popup) =====
+function _toast(msg, color="#2E7D32", duration=3000){
+  const t=document.createElement("div");
+  t.textContent=msg;
+  t.style.cssText="position:fixed;top:60px;right:16px;padding:10px 18px;border-radius:8px;z-index:9999;font-size:13px;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.3);color:#fff;max-width:320px;word-break:break-word;background:"+color;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),duration);
+}
+function _confirm(msg, onOui, boutonOui="✅ Confirmer", couleurOui="#C62828"){
+  // Confirmation inline (div flottant) au lieu de popup bloquant
+  const old = document.getElementById("_confirm_div"); if(old) old.remove();
+  const d = document.createElement("div");
+  d.id="_confirm_div";
+  d.style.cssText="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border-radius:12px;padding:20px 24px;z-index:9999;box-shadow:0 4px 24px rgba(0,0,0,.35);min-width:280px;max-width:90%;text-align:center";
+  d.innerHTML=`<div style="font-size:14px;margin-bottom:16px;line-height:1.5">${msg}</div>
+    <div style="display:flex;gap:10px;justify-content:center">
+      <button id="_c_oui" style="background:${couleurOui};color:#fff;border:none;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:bold;cursor:pointer">${boutonOui}</button>
+      <button id="_c_non" style="background:#546E7A;color:#fff;border:none;border-radius:8px;padding:10px 20px;font-size:14px;font-weight:bold;cursor:pointer">✖ Annuler</button>
+    </div>`;
+  document.body.appendChild(d);
+  document.getElementById("_c_oui").onclick=()=>{ d.remove(); onOui(); };
+  document.getElementById("_c_non").onclick=()=>d.remove();
+}
+
+
+
+function showTab(id, btn) {
+  document.querySelectorAll(".tab-content").forEach(t=>t.classList.remove("active"));
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+  document.getElementById("tab-"+id).classList.add("active");
+  btn.classList.add("active");
+  if(id==="stats")       chargerStats();
+  if(id==="produits")    chargerProduits();
+  if(id==="stock")       chargerStock();
+  if(id==="achats")      { chargerAchats(); chargerCheques(); }
+  if(id==="imprimantes"){ chargerImprimantes(); detecterImprimantes(); }
+  if(id==="tpe"){ chargerTPE(); }
+  if(id==="mp"){ chargerMP(); chargerMouvements(); }
+  if(id==="tables_gerant"){ chargerTablesGerant(); }
+  if(id==="livreurs"){ chargerLivreursTab(); }
+  if(id==="ticket"){ genererQrMenu(); }
+}
+
+// ===== EXPORT EXCEL =====
+function exporterExcel(){
+  const debut = document.getElementById("f-debut").value;
+  const fin   = document.getElementById("f-fin").value;
+  const login = document.getElementById("f-user").value;
+  window.open(`/api/stats/excel?debut=${debut}&fin=${fin}&login=${encodeURIComponent(login)}`,"_blank");
+}
+function telechargerExcelAujourdhui(){ window.open(`/api/stats/excel?debut=${today}&fin=${today}&login=Tous`,"_blank"); }
+function telechargerExcelMois(){
+  const d=new Date(); const m=String(d.getMonth()+1).padStart(2,"0");
+  window.open(`/api/stats/excel?debut=${d.getFullYear()}-${m}-01&fin=${today}&login=Tous`,"_blank");
+}
+function telechargerExcelTout(){ window.open(`/api/stats/excel?debut=&fin=&login=Tous`,"_blank"); }
+
+// ===== IMPRIMER JOURNAL =====
+async function imprimerJournal(){
+  const debut = document.getElementById("f-debut").value;
+  const fin   = document.getElementById("f-fin").value;
+  const login = document.getElementById("f-user").value;
+  const r = await fetch("/api/stats/imprimer",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({debut,fin,login})
+  });
+  const d = await r.json();
+  if(d.ok){
+    _toast("✅ Journal envoyé à l'imprimante !");
+  } else {
+    // Afficher le journal à l'écran
+    const w = window.open("","_blank","width=500,height=700");
+    const ht = ['\x3chtml\x3e\x3chead\x3e\x3ctitle\x3eJournal\x3c/title\x3e',
+      '\x3cstyle\x3ebody{font-family:monospace;font-size:12px;padding:16px;white-space:pre}',
+      '.btn{display:block;margin:10px auto;padding:10px;background:#1565C0;color:#fff;border:none;border-radius:8px;cursor:pointer}',
+      '@media print{.btn{display:none}}\x3c/style\x3e\x3c/head\x3e',
+      '\x3cbody\x3e',(d.ticket||"Aucune donnée").replace(/</g,"&lt;"),
+      '\x3cbr\x3e\x3cbutton class="btn" onclick="window.print()"\x3eImprimer\x3c/button\x3e',
+      '\x3c/body\x3e\x3c/html\x3e'].join('');
+    w.document.write(ht);
+    if(d.msg && !d.ok) _toast("⚠️ "+d.msg,"#E65100",4000);
+  }
+}
+
+// ===== TPE =====
+async function chargerTPE(){
+  try{
+    const r = await fetch("/api/tpe/config");
+    const d = await r.json();
+    if(d.actif !== undefined){
+      document.getElementById("tpe-actif").checked   = d.actif;
+      document.getElementById("tpe-type").value      = d.type||"ingenico";
+      document.getElementById("tpe-ip").value        = d.ip||"";
+      document.getElementById("tpe-port").value      = d.port||"";
+      document.getElementById("tpe-serie").value     = d.numero_serie||"";
+      document.getElementById("tpe-mid").value       = d.mid||"";
+      document.getElementById("tpe-desc").value      = d.description||"";
+    }
+  }catch(e){}
+}
+
+function toggleTPE(){
+  const actif = document.getElementById("tpe-actif").checked;
+  document.getElementById("tpe-config-zone").style.opacity = actif?"1":"0.5";
+}
+
+async function sauvegarderTPE(){
+  const msg = document.getElementById("tpe-msg");
+  const body = {
+    actif:        document.getElementById("tpe-actif").checked,
+    type:         document.getElementById("tpe-type").value,
+    ip:           document.getElementById("tpe-ip").value.trim(),
+    port:         document.getElementById("tpe-port").value.trim(),
+    numero_serie: document.getElementById("tpe-serie").value.trim(),
+    mid:          document.getElementById("tpe-mid").value.trim(),
+    description:  document.getElementById("tpe-desc").value.trim(),
+  };
+  const r = await fetch("/api/tpe/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d = await r.json();
+  msg.style.color = d.ok?"#2E7D32":"#C62828";
+  msg.textContent = d.ok?"✅ Configuration TPE sauvegardée !":"❌ Erreur";
+}
+
+async function testerTPE(){
+  const msg = document.getElementById("tpe-msg");
+  msg.style.color="#546E7A"; msg.textContent="⏳ Test connexion TPE…";
+  const r = await fetch("/api/tpe/test",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({})});
+  const d = await r.json();
+  msg.style.color = d.ok?"#2E7D32":"#C62828";
+  msg.textContent = d.ok?"✅ "+d.msg:"❌ "+d.msg;
+}
+
+// ===== STATS SHORTCUTS =====
+async function chargerStats() {
+  const r = await fetch(`/api/stats?login=${document.getElementById("f-user").value}&debut=${document.getElementById("f-debut").value}&fin=${document.getElementById("f-fin").value}`);
+  const d = await r.json();
+  document.getElementById("k-nb").textContent    = d.nb;
+  document.getElementById("k-total").textContent = d.total.toFixed(2)+" MAD";
+  document.getElementById("k-moy").textContent   = d.moyenne.toFixed(2)+" MAD";
+  document.getElementById("k-ben").textContent   = d.benefice.toFixed(2)+" MAD";
+  const rep = d.repartition || {especes:0,tpe:0,cheque:0,credit:0};
+  document.getElementById("k-rep-especes").textContent = rep.especes.toFixed(2)+" MAD";
+  document.getElementById("k-rep-tpe").textContent     = rep.tpe.toFixed(2)+" MAD";
+  document.getElementById("k-rep-cheque").textContent  = rep.cheque.toFixed(2)+" MAD";
+  document.getElementById("k-rep-credit").textContent  = rep.credit.toFixed(2)+" MAD";
+
+  // Caisse réelle
+  document.getElementById("k-caisse-ventes").textContent = rep.especes.toFixed(2)+" MAD";
+  document.getElementById("k-caisse-remb").textContent   = (d.total_mouvements_especes||0).toFixed(2)+" MAD";
+  document.getElementById("k-caisse-total").textContent  = (d.especes_reelles||0).toFixed(2)+" MAD";
+
+  const typesMouvements = {"remboursement_client":"🤝 Remboursement client","remboursement_avoir":"↩️ Avoir rendu au client"};
+  const mvTbody = document.getElementById("mouvements-caisse-body");
+  const mouvements = d.mouvements_caisse || [];
+  if(!mouvements.length){
+    mvTbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:12px;color:#888">Aucun mouvement de caisse sur cette période</td></tr>';
+  } else {
+    mvTbody.innerHTML = mouvements.map(m => `
+      <tr>
+        <td>${m.date}</td>
+        <td>${m.heure}</td>
+        <td>${typesMouvements[m.type]||m.type}</td>
+        <td>${m.note||""}</td>
+        <td style="font-weight:bold;color:${m.type==='remboursement_avoir'?'#C62828':'#2E7D32'}">${m.type==='remboursement_avoir'?'-':'+'}${m.montant.toFixed(2)} MAD</td>
+        <td>${m.vendeur||""}</td>
+      </tr>
+    `).join("");
+  }
+
+  const tbody = document.getElementById("stats-body");
+  const modes = {"especes":"💵","tpe":"💳","mixte":"💵+💳","cheque":"📄","table":"🪑","credit":"🤝","livreur":"🛵"};
+  tbody.innerHTML = d.ventes.map(v => {
+    const nb   = v.articles.reduce((s,a)=>s+a.qte,0);
+    const mode = modes[v.mode_paiement||"especes"] || "💵";
+    const tbl  = v.table_num ? `T${v.table_num}` : "—";
+    const arts = v.articles.map(a=>`${a.nom} ×${a.qte}`).join(", ");
+    return `<tr>
+      <td>${v.date}</td>
+      <td>${v.heure}</td>
+      <td>${v.vendeur}</td>
+      <td style="font-weight:bold;color:#E65100">${tbl}</td>
+      <td>${mode}</td>
+      <td title="${arts}">${nb} art.</td>
+      <td><b>${v.total.toFixed(2)} MAD</b></td>
+      <td>
+        <button onclick="annulerVente('${v.id}')"
+          style="background:#C62828;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;font-weight:bold"
+          title="Annuler et retirer du journal">
+          🗑 Annuler
+        </button>
+      </td>
+    </tr>`;
+  }).join("");
+  chargerDetailsProduits();
+}
+
+// ===== DÉTAIL PRODUITS VENDUS =====
+async function chargerDetailsProduits() {
+  const login = document.getElementById("f-user").value;
+  const debut = document.getElementById("f-debut").value;
+  const fin   = document.getElementById("f-fin").value;
+  const r = await fetch(`/api/stats/details_produits?login=${login}&debut=${debut}&fin=${fin}`);
+  const d = await r.json();
+
+  const tbody = document.getElementById("details-produits-body");
+  if(!d.produits.length){
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:12px;color:#888">Aucune vente sur cette période</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = d.produits.map((p, i) => {
+    const ventesHtml = p.ventes.map(v =>
+      `<div style="display:flex;justify-content:space-between;padding:4px 8px;border-bottom:1px solid #eee;font-size:12px">
+        <span style="color:#546E7A">${v.date} à ${v.heure}</span>
+        <span>par <b>${v.vendeur}</b></span>
+        <span style="font-weight:bold;color:#E65100">×${v.qte}</span>
+        <span style="color:#2E7D32">${(v.qte*v.prix).toFixed(2)} MAD</span>
+      </div>`
+    ).join("");
+
+    return `<tr>
+      <td><b>${p.nom}</b></td>
+      <td style="font-weight:bold;color:#E65100;font-size:15px">${p.qte_totale}</td>
+      <td style="color:#2E7D32;font-weight:bold">${p.ca_total.toFixed(2)} MAD</td>
+      <td>
+        <button class="btn btn-grey" style="padding:4px 10px;font-size:11px" onclick="_toggleDetailProduit(${i})">
+          👁 Détails (${p.ventes.length})
+        </button>
+      </td>
+    </tr>
+    <tr id="detail-prod-${i}" style="display:none">
+      <td colspan="4" style="background:#FAFAFA;padding:0">
+        <div style="max-height:200px;overflow-y:auto">${ventesHtml}</div>
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+function _toggleDetailProduit(i){
+  const row = document.getElementById(`detail-prod-${i}`);
+  row.style.display = row.style.display === "none" ? "table-row" : "none";
+}
+
+function statsAujourd() { document.getElementById("f-debut").value=today; document.getElementById("f-fin").value=today; chargerStats(); }
+function statsMois() {
+  const d=new Date(); const m=d.getMonth()+1;
+  document.getElementById("f-debut").value=`${d.getFullYear()}-${String(m).padStart(2,"0")}-01`;
+  document.getElementById("f-fin").value=today; chargerStats();
+}
+
+async function annulerVente(id){
+  // Confirmation inline sans popup
+  const btn = document.querySelector(`button[onclick="annulerVente('${id}')"]`);
+  if(!btn) return;
+
+  // Si déjà en mode confirmation
+  if(btn.dataset.confirming === "1"){
+    btn.dataset.confirming = "0";
+    btn.textContent = "🗑 Annuler";
+    btn.style.background = "#C62828";
+
+    const r = await fetch("/api/vente/annuler",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({id})
+    });
+    const d = await r.json();
+    if(d.ok){
+      // Toast discret en haut
+      const t = document.createElement("div");
+      t.textContent = `✅ Vente #${id} annulée`;
+      t.style.cssText = "position:fixed;top:60px;right:16px;background:#2E7D32;color:#fff;padding:10px 18px;border-radius:8px;z-index:9999;font-size:13px;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.3)";
+      document.body.appendChild(t);
+      setTimeout(()=>t.remove(), 3000);
+      chargerStats();
+    } else {
+      const t = document.createElement("div");
+      t.textContent = "❌ "+(d.msg||"Erreur");
+      t.style.cssText = "position:fixed;top:60px;right:16px;background:#C62828;color:#fff;padding:10px 18px;border-radius:8px;z-index:9999;font-size:13px;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.3)";
+      document.body.appendChild(t);
+      setTimeout(()=>t.remove(), 3000);
+    }
+  } else {
+    // Premier clic → demander confirmation inline
+    btn.dataset.confirming = "1";
+    btn.textContent = "⚠️ Confirmer ?";
+    btn.style.background = "#E65100";
+    // Annuler après 3 secondes si pas de 2ème clic
+    setTimeout(()=>{
+      if(btn.dataset.confirming === "1"){
+        btn.dataset.confirming = "0";
+        btn.textContent = "🗑 Annuler";
+        btn.style.background = "#C62828";
+      }
+    }, 3000);
+  }
+}
+chargerStats();
+
+// ===== MATIÈRES PREMIÈRES =====
+let _editingMP  = null;
+let _recetteData = [];   // [{ingredient_id, nom_ing, quantite, unite}]
+let _ingredientsList = [];  // Cache liste ingrédients
+
+async function chargerMP(){
+  const r = await fetch("/api/ingredients");
+  _ingredientsList = await r.json();
+  const tbody = document.getElementById("mp-body");
+
+  // Remplir dropdown approvisionnement
+  const sel = document.getElementById("appro-ing");
+  sel.innerHTML = '<option value="">-- Choisir --</option>' +
+    _ingredientsList.map(i=>`<option value="${i.id}">${i.nom} (${i.stock} ${i.unite})</option>`).join("");
+
+  if(!_ingredientsList.length){
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#888;padding:16px">Aucune matière première. Ajoutez-en ci-dessus.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = _ingredientsList.map(ing => {
+    const alerte = ing.stock <= ing.seuil_alerte;
+    const badge  = alerte
+      ? `<span class="badge-rupture">⚠️ ${ing.stock} ${ing.unite}</span>`
+      : `<span class="badge-ok">✅ ${ing.stock} ${ing.unite}</span>`;
+    return `<tr>
+      <td><b>${ing.nom}</b></td>
+      <td>${ing.categorie||"-"}</td>
+      <td>${badge}</td>
+      <td>${ing.unite}</td>
+      <td>${ing.seuil_alerte} ${ing.unite}</td>
+      <td>${ing.prix_unitaire>0?ing.prix_unitaire.toFixed(2)+" MAD":"-"}</td>
+      <td>${ing.fournisseur||"-"}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-blue"  style="padding:4px 8px;font-size:11px;margin-right:3px"
+          onclick="editerMP(${JSON.stringify(ing).replace(/"/g,'&quot;')})">✏️</button>
+        <button class="btn btn-red"   style="padding:4px 8px;font-size:11px"
+          onclick="supprimerMP('${ing.id}')">🗑</button>
+      </td></tr>`;
+  }).join("");
+}
+
+async function chargerMouvements(){
+  const r = await fetch("/api/stock/mouvements");
+  const mouvs = await r.json();
+  const tbody = document.getElementById("mp-mouvements");
+  tbody.innerHTML = mouvs.slice(0,30).map(m=>`<tr>
+    <td>${m.date}</td>
+    <td>${m.produit.replace("[MP] ","")}</td>
+    <td style="color:#2E7D32;font-weight:bold">+${m.qte}</td>
+    <td>${m.prix_unit>0?m.prix_unit.toFixed(2)+" MAD":"-"}</td>
+    <td>${m.fournisseur||"-"}</td></tr>`).join("") ||
+    '<tr><td colspan="5" style="text-align:center;color:#888;padding:12px">Aucun mouvement</td></tr>';
+}
+
+async function soumettreMP(){
+  const msg = document.getElementById("mp-msg");
+  const nom = document.getElementById("mp-nom").value.trim();
+  if(!nom){ msg.style.color="#C62828"; msg.textContent="❌ Le nom est obligatoire."; return; }
+  const allergenes = [...document.querySelectorAll(".mp-allergen-cb:checked")].map(cb => cb.value);
+  const body = {
+    nom:           nom,
+    categorie:     document.getElementById("mp-cat").value.trim(),
+    stock:         parseFloat(document.getElementById("mp-stock").value)||0,
+    unite:         document.getElementById("mp-unite").value,
+    seuil_alerte:  parseFloat(document.getElementById("mp-seuil").value)||1,
+    prix_unitaire: parseFloat(document.getElementById("mp-prix").value)||0,
+    fournisseur:   document.getElementById("mp-fourn").value.trim(),
+    allergenes,
+  };
+  msg.style.color="#546E7A"; msg.textContent="⏳ Enregistrement…";
+  let url = "/api/ingredient/ajouter";
+  if(_editingMP){ body.id = _editingMP; url = "/api/ingredient/modifier"; }
+  const r = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d = await r.json();
+  if(d.ok){
+    msg.style.color="#2E7D32"; msg.textContent=_editingMP?"✅ Modifié !":"✅ Ajouté !";
+    annulerEditMP(); chargerMP();
+  } else {
+    msg.style.color="#C62828"; msg.textContent="❌ "+(d.msg||"Erreur");
+  }
+}
+
+function editerMP(ing){
+  _editingMP = ing.id;
+  document.getElementById("mp-nom").value   = ing.nom;
+  document.getElementById("mp-cat").value   = ing.categorie||"";
+  document.getElementById("mp-stock").value = ing.stock;
+  document.getElementById("mp-unite").value = ing.unite;
+  document.getElementById("mp-seuil").value = ing.seuil_alerte;
+  document.getElementById("mp-prix").value  = ing.prix_unitaire||0;
+  document.getElementById("mp-fourn").value = ing.fournisseur||"";
+  // Pré-cocher les allergènes existants
+  document.querySelectorAll(".mp-allergen-cb").forEach(cb => {
+    cb.checked = (ing.allergenes||[]).includes(cb.value);
+  });
+  document.getElementById("mp-form-title").textContent = "✏️ Modifier : "+ing.nom;
+  document.getElementById("mp-submit-btn").textContent = "💾 Enregistrer";
+  document.getElementById("mp-submit-btn").style.background = "#1565C0";
+  document.getElementById("mp-cancel-btn").style.display = "";
+  document.getElementById("mp-form-card").scrollIntoView({behavior:"smooth"});
+}
+
+function annulerEditMP(){
+  _editingMP = null;
+  ["mp-nom","mp-cat","mp-stock","mp-seuil","mp-prix","mp-fourn"].forEach(id=>document.getElementById(id).value="");
+  document.getElementById("mp-unite").value = "kg";
+  // Décocher tous les allergènes
+  document.querySelectorAll(".mp-allergen-cb").forEach(cb => cb.checked = false);
+  document.getElementById("mp-form-title").textContent = "➕ Ajouter une matière première";
+  document.getElementById("mp-submit-btn").textContent = "➕ Ajouter";
+  document.getElementById("mp-submit-btn").style.background = "#2E7D32";
+  document.getElementById("mp-cancel-btn").style.display = "none";
+  document.getElementById("mp-msg").textContent = "";
+}
+
+async function supprimerMP(id){
+  if(!confirm("Supprimer cette matière première ?")) return;
+  await fetch("/api/ingredient/supprimer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  chargerMP();
+}
+
+async function approvisionnement(){
+  const msg     = document.getElementById("appro-msg");
+  const ing_id  = document.getElementById("appro-ing").value;
+  const qte     = parseFloat(document.getElementById("appro-qte").value)||0;
+  const prix    = parseFloat(document.getElementById("appro-prix").value)||0;
+  const fourn   = document.getElementById("appro-fourn").value.trim();
+  if(!ing_id){ msg.style.color="#C62828"; msg.textContent="❌ Choisissez une matière première."; return; }
+  if(!qte)   { msg.style.color="#C62828"; msg.textContent="❌ Quantité invalide."; return; }
+  msg.style.color="#546E7A"; msg.textContent="⏳ Enregistrement…";
+  const r = await fetch("/api/ingredient/approvisionnement",{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({id:ing_id, quantite:qte, prix_unitaire:prix, fournisseur:fourn})
+  });
+  const d = await r.json();
+  if(d.ok){
+    msg.style.color="#2E7D32"; msg.textContent=`✅ Stock mis à jour : ${d.nouveau_stock} ${d.unite}`;
+    document.getElementById("appro-qte").value=""; document.getElementById("appro-prix").value="";
+    chargerMP(); chargerMouvements();
+  } else {
+    msg.style.color="#C62828"; msg.textContent="❌ "+(d.msg||"Erreur");
+  }
+}
+
+// ===== RECETTE (dans le formulaire produit) =====
+async function _chargerIngredientsRecette(){
+  if(!_ingredientsList.length){
+    const r = await fetch("/api/ingredients");
+    _ingredientsList = await r.json();
+  }
+}
+
+async function ajouterLigneRecette(){
+  await _chargerIngredientsRecette();
+  if(!_ingredientsList.length){
+    _toast("⚠️ Ajoutez d'abord des matières premières dans l'onglet 🥩 Matières Premières","#E65100",4000);
+    return;
+  }
+  _recetteData.push({ingredient_id:"", nom_ing:"", quantite:"", unite:""});
+  _rendreRecette();
+}
+
+function supprimerLigneRecette(idx){
+  _recetteData.splice(idx,1); _rendreRecette();
+}
+
+function _rendreRecette(){
+  const cont   = document.getElementById("recette-container");
+  const header = document.getElementById("recette-header");
+  const vide   = document.getElementById("recette-vide");
+  if(!_recetteData.length){ cont.innerHTML=""; vide.style.display="block"; header.style.display="none"; return; }
+  vide.style.display="none"; header.style.display="grid";
+  const opts = _ingredientsList.map(i=>`<option value="${i.id}" data-unite="${i.unite}" ${i.id===""?"":""}>${i.nom} (${i.stock} ${i.unite})</option>`).join("");
+  cont.innerHTML = _recetteData.map((r,i)=>`
+    <div style="display:grid;grid-template-columns:2fr 120px 100px 40px;gap:6px;margin-bottom:6px;align-items:center">
+      <select onchange="_recetteData[${i}].ingredient_id=this.value;_recetteData[${i}].nom_ing=this.options[this.selectedIndex].text.split('(')[0].trim();_recetteData[${i}].unite=this.options[this.selectedIndex].dataset.unite||''"
+        style="padding:8px;border:1.5px solid #ddd;border-radius:7px;font-size:12px;outline:none;width:100%">
+        <option value="">-- Choisir --</option>
+        ${_ingredientsList.map(ing=>`<option value="${ing.id}" data-unite="${ing.unite}" ${ing.id===r.ingredient_id?"selected":""}>${ing.nom} (${ing.stock} ${ing.unite})</option>`).join("")}
+      </select>
+      <input value="${r.quantite||""}" type="number" step="0.001" placeholder="Quantité"
+        oninput="_recetteData[${i}].quantite=this.value"
+        style="padding:8px;border:1.5px solid #ddd;border-radius:7px;font-size:12px;outline:none;text-align:center;width:100%">
+      <span style="padding:8px 4px;font-size:12px;color:#546E7A;text-align:center">${r.unite||(_ingredientsList.find(x=>x.id===r.ingredient_id)||{}).unite||"—"}</span>
+      <button onclick="supprimerLigneRecette(${i})"
+        style="background:#C62828;color:#fff;border:none;border-radius:7px;padding:8px;cursor:pointer;font-size:13px">✖</button>
+    </div>`).join("");
+}
+
+function apercuImage(){
+  const url = document.getElementById("p-image").value.trim();
+  const img = document.getElementById("p-img-preview");
+  if(url){ img.src=url; img.style.display="block"; }
+  else   { img.src=""; img.style.display="none"; }
+}
+
+// ===== CODES-BARRES MULTIPLES =====
+let _codeBarresData = [];
+
+function ajouterCodeBarre(nom="", code="", prix="", qte_par_pack=1){
+  _codeBarresData.push({nom_variante:nom, code:code, prix:prix, qte_par_pack:qte_par_pack||1});
+  _rendreCodeBarres();
+}
+function supprimerCodeBarre(idx){
+  _codeBarresData.splice(idx,1);
+  _rendreCodeBarres();
+}
+function _rendreCodeBarres(){
+  const cont   = document.getElementById("cb-container");
+  const header = document.getElementById("cb-header");
+  const vide   = document.getElementById("cb-vide");
+  if(!cont) return;
+  if(!_codeBarresData.length){
+    cont.innerHTML="";
+    if(vide) vide.style.display="block";
+    if(header) header.style.display="none";
+    return;
+  }
+  if(vide)   vide.style.display="none";
+  if(header) header.style.display="grid";
+
+  // Récupérer le code-barres et prix du produit principal pour référence
+  const codePrincipal = document.getElementById("p-code").value.trim() || "—";
+  const prixPrincipal = document.getElementById("p-prix").value || "0";
+
+  cont.innerHTML = _codeBarresData.map((cb,i)=>`
+    <div style="background:#fff;border:1.5px solid #C5CAE9;border-radius:10px;padding:12px;margin-bottom:8px">
+
+      <!-- Ligne principale : nom + code + prix + stock -->
+      <div style="display:grid;grid-template-columns:1.5fr 1fr 85px 85px 34px;gap:6px;align-items:center;margin-bottom:8px">
+
+        <!-- Nom variante -->
+        <div>
+          <div style="font-size:10px;color:#7986CB;font-weight:bold;margin-bottom:2px">NOM VARIANTE</div>
+          <input value="${(cb.nom_variante||'').replace(/"/g,'&quot;')}"
+            placeholder="Ex: Unité, Pack×6…"
+            oninput="_codeBarresData[${i}].nom_variante=this.value"
+            style="width:100%;padding:8px;border:1.5px solid #9FA8DA;border-radius:7px;font-size:12px;outline:none">
+        </div>
+
+        <!-- Code-barres -->
+        <div>
+          <div style="font-size:10px;color:#7986CB;font-weight:bold;margin-bottom:2px">CODE-BARRES</div>
+          <input value="${(cb.code||'').replace(/"/g,'&quot;')}"
+            placeholder="Ex: 6002000000001"
+            oninput="_codeBarresData[${i}].code=this.value"
+            style="width:100%;padding:8px;border:1.5px solid #9FA8DA;border-radius:7px;font-size:12px;outline:none;font-family:monospace">
+        </div>
+
+        <!-- Prix vente -->
+        <div>
+          <div style="font-size:10px;color:#7986CB;font-weight:bold;margin-bottom:2px">PRIX (MAD)</div>
+          <input value="${cb.prix||''}" type="number" step="0.01" min="0"
+            placeholder="${prixPrincipal}"
+            oninput="_codeBarresData[${i}].prix=this.value"
+            style="width:100%;padding:8px;border:1.5px solid #9FA8DA;border-radius:7px;font-size:12px;text-align:center;outline:none">
+        </div>
+
+        <!-- Qté retirée du stock -->
+        <div>
+          <div style="font-size:10px;color:#E65100;font-weight:bold;margin-bottom:2px">QTÉ STOCK ↓</div>
+          <input value="${cb.qte_par_pack||1}" type="number" min="1" step="1"
+            placeholder="1"
+            oninput="_codeBarresData[${i}].qte_par_pack=parseInt(this.value)||1"
+            style="width:100%;padding:8px;border:2px solid #E65100;border-radius:7px;font-size:15px;font-weight:900;text-align:center;outline:none;background:#FFF8E1;color:#E65100">
+        </div>
+
+        <!-- Supprimer -->
+        <button onclick="supprimerCodeBarre(${i})"
+          style="background:#C62828;color:#fff;border:none;border-radius:7px;padding:8px;cursor:pointer;font-size:13px;align-self:flex-end">✖</button>
+      </div>
+
+      <!-- Résumé lisible -->
+      <div style="font-size:11px;padding:6px 10px;background:#E8EAF6;border-radius:6px;color:#283593">
+        🔍 Scanner <b style="font-family:monospace">${cb.code||'...'}</b>
+        → ajoute "<b>${cb.nom_variante||'variante'}</b>" à <b>${parseFloat(cb.prix||0).toFixed(2)} MAD</b>
+        → retire <b style="color:#E65100;font-size:13px">${cb.qte_par_pack||1}</b> unité(s) du stock
+        ${(cb.qte_par_pack||1)>1 ? `<span style="color:#E65100">(≠ prix unitaire ${parseFloat((cb.prix||0)/(cb.qte_par_pack||1)).toFixed(2)} MAD/unité)</span>` : ''}
+      </div>
+    </div>`).join("");
+}
+
+// ===== PRODUITS =====
+let _taillesData = [];   // [{nom, prix, prix_achat}]
+
+// ---- Import Excel ----
+async function importerExcel(input){
+  const fichier = input.files[0];
+  if(!fichier) return;
+  const msg = document.getElementById("import-excel-msg");
+  msg.style.color = "#1565C0";
+  msg.textContent = "⏳ Import en cours…";
+
+  const formData = new FormData();
+  formData.append("fichier", fichier);
+
+  try{
+    const r = await fetch("/api/produits/importer_excel", {method:"POST", body:formData});
+    const d = await r.json();
+    if(d.ok){
+      let texte = `✅ Import terminé — ${d.nb_ajoutes} produit(s) ajouté(s), ${d.nb_modifies} mis à jour`;
+      if(d.erreurs && d.erreurs.length){
+        texte += ` (${d.erreurs.length} ligne(s) ignorée(s) : ${d.erreurs.join(" / ")})`;
+      }
+      msg.style.color = "#2E7D32";
+      msg.textContent = texte;
+      _toast("✅ Import Excel terminé");
+      setTimeout(()=>location.reload(), 1800);
+    } else {
+      msg.style.color = "#C62828";
+      msg.textContent = "❌ " + (d.msg || "Erreur lors de l'import");
+    }
+  } catch(e){
+    msg.style.color = "#C62828";
+    msg.textContent = "❌ Erreur réseau lors de l'import";
+  }
+  input.value = "";
+}
+
+// Indicateur marge
+document.getElementById("p-prix").addEventListener("input", majMarge);
+document.getElementById("p-achat").addEventListener("input", majMarge);
+function majMarge(){
+  const pv = parseFloat(document.getElementById("p-prix").value)||0;
+  const pa = parseFloat(document.getElementById("p-achat").value)||0;
+  const m  = pv - pa;
+  const pct= pv ? (m/pv*100).toFixed(1) : 0;
+  const el = document.getElementById("p-marge");
+  el.textContent = pv ? `Marge : ${m.toFixed(2)} MAD (${pct}%)` : "";
+  el.style.color = m >= 0 ? "#2E7D32" : "#C62828";
+}
+
+// Gestion des tailles
+function ajouterLigneTaille(nom="", prix="", prixAchat="", code_barre=""){
+  _taillesData.push({nom, prix, prixAchat, code_barre});
+  _rendreTailles();
+}
+
+function supprimerLigneTaille(idx){
+  _taillesData.splice(idx, 1);
+  _rendreTailles();
+}
+
+function _rendreTailles(){
+  const cont   = document.getElementById("tailles-container");
+  const header = document.getElementById("tailles-header");
+  const vide   = document.getElementById("tailles-vide");
+
+  if(!_taillesData.length){
+    cont.innerHTML = ""; vide.style.display="block"; header.style.display="none"; return;
+  }
+  vide.style.display = "none";
+  header.style.display = "grid";
+
+  cont.innerHTML = _taillesData.map((t,i) => `
+    <div style="display:grid;grid-template-columns:1fr 130px 110px 130px 40px;gap:6px;margin-bottom:6px;align-items:center">
+      <input
+        value="${_esc(t.nom)}"
+        placeholder="Ex: Small, Large, 26cm, 50cl…"
+        oninput="_taillesData[${i}].nom=this.value"
+        style="padding:8px 10px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none;width:100%">
+      <input
+        value="${_esc(t.prix)}"
+        type="number" step="0.01" placeholder="Prix vente"
+        oninput="_taillesData[${i}].prix=this.value; _majMargesTailles(${i})"
+        style="padding:8px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none;text-align:center;width:100%">
+      <input
+        value="${_esc(t.prixAchat)}"
+        type="number" step="0.01" placeholder="Prix achat"
+        oninput="_taillesData[${i}].prixAchat=this.value"
+        style="padding:8px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none;text-align:center;width:100%">
+      <input
+        value="${_esc(t.code_barre||'')}"
+        placeholder="Code-barres (optionnel)"
+        oninput="_taillesData[${i}].code_barre=this.value"
+        style="padding:8px;border:1.5px solid #90CAF9;border-radius:7px;font-size:12px;outline:none;font-family:monospace;width:100%"
+        title="Code-barres spécifique à cette taille — scanner ce code ajoutera la taille correspondante">
+      <button onclick="supprimerLigneTaille(${i})"
+        style="background:#C62828;color:#fff;border:none;border-radius:7px;padding:8px;cursor:pointer;font-size:13px;width:36px">✖</button>
+    </div>
+    <div id="marge-taille-${i}" style="font-size:11px;color:#2E7D32;margin-bottom:4px;padding-left:4px"></div>
+  `).join("");
+
+  // Recalculer marges
+  _taillesData.forEach((_,i) => _majMargesTailles(i));
+}
+
+function _majMargesTailles(i){
+  const t  = _taillesData[i];
+  const pv = parseFloat(t.prix)||0;
+  const pa = parseFloat(t.prixAchat)||0;
+  const el = document.getElementById(`marge-taille-${i}`);
+  if(!el) return;
+  if(pv){
+    const m   = pv - pa;
+    const pct = (m/pv*100).toFixed(1);
+    el.textContent  = `Marge : ${m.toFixed(2)} MAD (${pct}%)`;
+    el.style.color  = m >= 0 ? "#2E7D32" : "#C62828";
+  } else {
+    el.textContent = "";
+  }
+}
+
+function _esc(v){ return String(v||"").replace(/"/g,"&quot;"); }
+
+// Charger produits avec tailles dans le tableau
+const PROD_PAGE_SIZE = 50;
+let _prodTousLeProduits = [];
+let _prodCatActuelle = "";
+let _prodPageActuelle = 1;
+let _prodFiltre = "";
+
+async function chargerProduits() {
+  const cat = document.getElementById("filtre-cat").value;
+  _prodCatActuelle = cat;
+  _prodPageActuelle = 1;
+  document.getElementById("prod-search").value = "";
+  _prodFiltre = "";
+  const r   = await fetch(`/api/produits/${encodeURIComponent(cat)}`);
+  _prodTousLeProduits = await r.json();
+  _rendreProdTable();
+}
+
+function _filtrerProdTable(val){
+  _prodFiltre = val.toLowerCase().trim();
+  _prodPageActuelle = 1;
+  _rendreProdTable();
+}
+
+function _rendreProdTable(){
+  const cat = _prodCatActuelle;
+  let prods = _prodTousLeProduits;
+  if(_prodFiltre){
+    prods = prods.filter(p =>
+      p.nom.toLowerCase().includes(_prodFiltre) ||
+      String(p.code_barre||"").toLowerCase().includes(_prodFiltre)
+    );
+  }
+
+  const total = prods.length;
+  const totalPages = Math.max(1, Math.ceil(total / PROD_PAGE_SIZE));
+  if(_prodPageActuelle > totalPages) _prodPageActuelle = totalPages;
+
+  const debut = (_prodPageActuelle-1) * PROD_PAGE_SIZE;
+  const pageProds = prods.slice(debut, debut+PROD_PAGE_SIZE);
+
+  document.getElementById("prod-count").textContent =
+    `${total} produit(s)${_prodFiltre?' (filtré)':''} — page ${_prodPageActuelle}/${totalPages}`;
+
+  const tbody = document.getElementById("prod-body");
+  tbody.innerHTML = pageProds.map(p => {
+    const tInfo = p.tailles&&p.tailles.length
+      ? `<span style="background:#E8F5E9;color:#2E7D32;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold">
+           ${p.tailles.length} taille(s)
+         </span>`
+      : `<span style="color:#B0BEC5;font-size:11px">—</span>`;
+    return `<tr>
+      <td><b>${p.nom}</b></td>
+      <td>${p.tailles&&p.tailles.length
+        ? p.tailles.map(t=>`${t.nom}: ${t.prix.toFixed(2)}`).join('<br>')
+        : p.prix.toFixed(2)+" MAD"}</td>
+      <td style="color:#546E7A;font-size:12px">${(p.prix_achat||0).toFixed(2)}</td>
+      <td>${p.stock}</td>
+      <td>${tInfo}</td>
+      <td>${p.code_barre||"-"}</td>
+      <td style="white-space:nowrap">
+        <button class="btn btn-blue" style="padding:4px 8px;font-size:11px;margin-right:3px"
+          onclick="remplirFormProduit('${encodeURIComponent(JSON.stringify(p))}','${cat}')">✏️ Modifier</button>
+        <button class="btn btn-red"  style="padding:4px 8px;font-size:11px"
+          onclick="supprimerProduit('${p.nom}')">🗑</button>
+      </td></tr>`;
+  }).join("");
+
+  // Pagination
+  const pag = document.getElementById("prod-pagination");
+  if(totalPages <= 1){ pag.innerHTML = ""; return; }
+  let html = "";
+  if(_prodPageActuelle > 1)
+    html += `<button class="btn btn-grey" style="margin:0 4px;padding:6px 12px;font-size:12px" onclick="_prodPageActuelle--;_rendreProdTable()">← Précédent</button>`;
+  html += `<span style="font-size:12px;color:#666;margin:0 8px">Page ${_prodPageActuelle} / ${totalPages}</span>`;
+  if(_prodPageActuelle < totalPages)
+    html += `<button class="btn btn-grey" style="margin:0 4px;padding:6px 12px;font-size:12px" onclick="_prodPageActuelle++;_rendreProdTable()">Suivant →</button>`;
+  pag.innerHTML = html;
+}
+
+function remplirFormProduit(pe, cat) {
+  const p = JSON.parse(decodeURIComponent(pe));
+  document.getElementById("p-cat").value      = cat;
+  document.getElementById("p-nom").value      = p.nom;
+  document.getElementById("p-prix").value     = p.prix;
+  document.getElementById("p-achat").value    = p.prix_achat||0;
+  document.getElementById("p-stock").value    = p.stock;
+  document.getElementById("p-code").value     = p.code_barre||"";
+  document.getElementById("p-couleur").value  = p.couleur||"#FF8C00";
+  document.getElementById("p-image").value    = p.image||"";
+  apercuImage();
+
+  // Charger codes-barres multiples
+  _codeBarresData = (p.codes_barres||[]).map(cb=>({
+    nom_variante: cb.nom_variante||"",
+    code:         cb.code||"",
+    prix:         cb.prix||"",
+    qte_par_pack: cb.qte_par_pack||1,
+  }));
+  _rendreCodeBarres();
+
+  // Charger la recette
+  _recetteData = (p.recette||[]).map(r=>({
+    ingredient_id: r.ingredient_id||"",
+    nom_ing:       r.nom_ing||"",
+    quantite:      r.quantite||"",
+    unite:         r.unite||""
+  }));
+  _chargerIngredientsRecette().then(()=>_rendreRecette());
+
+  // Charger les tailles
+  _taillesData = (p.tailles||[]).map(t=>({
+    nom:        t.nom,
+    prix:       t.prix,
+    prixAchat:  t.prix_achat||0,
+    code_barre: t.code_barre||"",
+  }));
+  _rendreTailles();
+  majMarge();
+
+  // Pré-cocher les allergènes existants
+  document.querySelectorAll(".p-allergen-cb").forEach(cb => {
+    cb.checked = (p.allergenes||[]).includes(cb.value);
+  });
+
+  window._editOldNom = p.nom;
+  window._editOldCat = cat;
+  document.getElementById("prod-form-title").textContent = `✏️ Modifier : ${p.nom}`;
+  document.getElementById("prod-submit-btn").textContent = "💾 Enregistrer";
+  document.getElementById("prod-submit-btn").style.background = "#1565C0";
+  document.getElementById("prod-cancel-btn").style.display = "";
+  document.getElementById("prod-form-card").scrollIntoView({behavior:"smooth"});
+}
+
+async function soumettreProdul() {
+  const msg = document.getElementById("prod-msg");
+  const nom = document.getElementById("p-nom").value.trim();
+  const cat = document.getElementById("p-cat").value.trim();
+  if(!nom){ msg.style.color="#C62828"; msg.textContent="❌ Le nom est obligatoire."; return; }
+  if(!cat){ msg.style.color="#C62828"; msg.textContent="❌ La catégorie est obligatoire."; return; }
+
+  // Valider les tailles
+  for(const t of _taillesData){
+    if(!t.nom.trim()){
+      msg.style.color="#C62828"; msg.textContent="❌ Chaque taille doit avoir un nom."; return;
+    }
+    if(!parseFloat(t.prix)||parseFloat(t.prix)<=0){
+      msg.style.color="#C62828"; msg.textContent=`❌ Prix invalide pour la taille « ${t.nom} ».`; return;
+    }
+  }
+
+  const tailles = _taillesData.map(t=>({
+    nom:        t.nom.trim(),
+    prix:       parseFloat(t.prix)||0,
+    prix_achat: parseFloat(t.prixAchat)||0,
+    code_barre: (t.code_barre||"").trim(),
+  }));
+
+  const recette = _recetteData
+    .filter(r => r.ingredient_id && parseFloat(r.quantite) > 0)
+    .map(r => ({
+      ingredient_id: r.ingredient_id,
+      nom_ing:       r.nom_ing,
+      quantite:      parseFloat(r.quantite),
+      unite:         r.unite,
+    }));
+
+  const codes_barres = _codeBarresData
+    .filter(cb => cb.code && cb.code.trim())
+    .map(cb => ({
+      nom_variante: (cb.nom_variante||"").trim(),
+      code:         cb.code.trim(),
+      prix:         parseFloat(cb.prix)||0,
+      qte_par_pack: parseInt(cb.qte_par_pack)||1,
+    }));
+
+  const allergenes = [...document.querySelectorAll(".p-allergen-cb:checked")].map(cb => cb.value);
+
+  const body = {
+    categorie:    cat,
+    nom:          nom,
+    prix:         parseFloat(document.getElementById("p-prix").value)||0,
+    prix_achat:   parseFloat(document.getElementById("p-achat").value)||0,
+    stock:        parseInt(document.getElementById("p-stock").value)||0,
+    code_barre:   document.getElementById("p-code").value.trim(),
+    couleur:      document.getElementById("p-couleur").value,
+    image:        document.getElementById("p-image").value.trim(),
+    tailles,
+    recette,
+    codes_barres,
+    allergenes,
+  };
+
+  msg.style.color="#546E7A"; msg.textContent="⏳ Enregistrement…";
+  let url = "/api/produit/ajouter";
+  if(window._editOldNom){
+    body.old_nom = window._editOldNom; body.old_cat = window._editOldCat;
+    url = "/api/produit/modifier";
+  }
+  const r = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d = await r.json();
+  if(d.ok||d.ok===undefined){
+    msg.style.color="#2E7D32";
+    msg.textContent = window._editOldNom ? "✅ Produit modifié !" : "✅ Produit ajouté !";
+    viderFormProduit(); chargerProduits();
+  } else {
+    msg.style.color="#C62828"; msg.textContent="❌ "+(d.msg||"Erreur");
+  }
+}
+
+async function ajouterProduit(){ soumettreProdul(); }  // compat
+
+async function supprimerProduit(nom) {
+  if(!confirm(`Supprimer « ${nom} » ?`)) return;
+  await fetch("/api/produit/supprimer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nom})});
+  chargerProduits();
+}
+
+function viderFormProduit() {
+  ["p-cat","p-nom","p-prix","p-achat","p-stock","p-code","p-image"].forEach(id=>document.getElementById(id).value="");
+  document.getElementById("p-couleur").value = "#FF8C00";
+  document.getElementById("p-img-preview").style.display="none";
+  document.getElementById("p-marge").textContent = "";
+  _taillesData = []; _rendreTailles();
+  _recetteData = []; _rendreRecette();
+  _codeBarresData = []; _rendreCodeBarres();
+  document.querySelectorAll(".p-allergen-cb").forEach(cb => cb.checked = false);
+  window._editOldNom = null;
+  document.getElementById("prod-form-title").textContent = "➕ Ajouter un produit";
+  document.getElementById("prod-submit-btn").textContent = "➕ Ajouter le produit";
+  document.getElementById("prod-submit-btn").style.background = "#2E7D32";
+  document.getElementById("prod-cancel-btn").style.display = "none";
+  document.getElementById("prod-msg").textContent = "";
+}
+
+async function ajouterCat() {
+  const nom = document.getElementById("new-cat").value.trim();
+  if(!nom) return;
+  await fetch("/api/categorie/ajouter",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nom})});
+  location.reload();
+}
+async function supprimerCat(nom) {
+  if(!confirm(`Supprimer la catégorie « ${nom} » et tous ses produits ?`)) return;
+  await fetch("/api/categorie/supprimer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nom})});
+  location.reload();
+}
+
+// ===== RECHERCHE PRODUIT STOCK =====
+let _stockCache = [];
+
+async function rechercherProduitStock(q){
+  const res = document.getElementById("stock-search-result");
+  if(!q||q.trim().length<1){ res.innerHTML=""; return; }
+  q = q.toLowerCase().trim();
+  if(!_stockCache.length){
+    const r = await fetch("/api/stock"); _stockCache = await r.json();
+  }
+  const found = _stockCache.filter(p=>
+    p.nom.toLowerCase().includes(q)||
+    (p.code_barre||"").includes(q)||
+    (p.codes_barres||[]).some(cb=>(cb.code||"").includes(q))
+  );
+  if(!found.length){ res.innerHTML='<div style="color:#888;padding:10px">Aucun produit trouvé</div>'; return; }
+  res.innerHTML = found.map(p=>{
+    const s=p.stock??0;
+    const col=s<=0?"#C62828":s<=5?"#E65100":"#2E7D32";
+    const stat=s<=0?"🔴 Rupture":s<=5?`⚠️ Faible (${s})`:`✅ OK (${s})`;
+    const vars=(p.codes_barres||[]).map(cb=>
+      `<span style="background:#E8EAF6;padding:2px 8px;border-radius:6px;font-size:11px;margin:2px;display:inline-block">
+         ${cb.nom_variante||cb.code} : ${cb.prix} MAD | <b>${cb.code}</b>
+       </span>`).join("");
+    return `<div style="display:flex;align-items:center;justify-content:space-between;
+                        padding:10px;border:1.5px solid ${col}33;border-radius:8px;
+                        margin-bottom:6px;background:#fff;flex-wrap:wrap;gap:8px">
+      <div>
+        <b style="font-size:14px">${p.nom}</b>
+        <span style="font-size:11px;color:#546E7A;margin-left:6px">${p.categorie||""}</span><br>
+        <span style="color:#546E7A;font-size:12px">Code: <b>${p.code_barre||"—"}</b></span>
+        ${vars?'<br><div style="margin-top:4px">'+vars+'</div>':""}
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <div style="font-weight:bold;color:${col}">${stat}</div>
+        <div style="font-size:13px;font-weight:bold">${p.prix.toFixed(2)} MAD</div>
+        <button class="btn btn-blue" style="padding:4px 10px;font-size:11px;margin-top:4px"
+          onclick='cb_gen_depuis_produit(${JSON.stringify(p).replace(/'/g,"&apos;")})'>
+          🏷️ Générer CB
+        </button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+// ===== GÉNÉRATEUR CODES-BARRES =====
+let _cbGenProduit = null;
+
+function cb_gen_depuis_produit(p){
+  _cbGenProduit = typeof p==="string"?JSON.parse(p):p;
+  document.getElementById("cb-gen-search").value = _cbGenProduit.nom;
+  _afficherCBzone(_cbGenProduit);
+  document.getElementById("cb-gen-zone").scrollIntoView({behavior:"smooth"});
+}
+
+function genererCodeBarre(){
+  const nom = document.getElementById("cb-gen-search").value.trim();
+  if(!nom){ _toast("⚠️ Entrez un nom de produit","#E65100"); return; }
+  const p = _stockCache.find(x=>x.nom.toLowerCase()===nom.toLowerCase());
+  if(!p){ _toast("⚠️ Produit introuvable — vérifiez le nom","#E65100"); return; }
+  _cbGenProduit = p;
+  _afficherCBzone(p);
+}
+
+function _afficherCBzone(p){
+  const zone = document.getElementById("cb-gen-zone");
+  zone.style.display = "block";
+  const code = p.code_barre || _genCode(p.nom);
+  document.getElementById("cb-gen-nom").textContent  = p.nom;
+  document.getElementById("cb-gen-code").textContent = code;
+  document.getElementById("cb-gen-prix").textContent = p.prix.toFixed(2)+" MAD";
+  _dessinerCB("cb-gen-canvas", code);
+  const varDiv = document.getElementById("cb-gen-variantes");
+  const vars = p.codes_barres||[];
+  varDiv.innerHTML = vars.map((cb,i)=>`
+    <div style="background:#fff;border:1.5px solid #ddd;border-radius:8px;padding:10px;text-align:center;min-width:180px">
+      <div style="font-size:12px;font-weight:bold;margin-bottom:4px">${cb.nom_variante||'Variante '+(i+1)}</div>
+      <canvas id="cb-var-${i}"></canvas>
+      <div style="font-size:11px;font-family:monospace;margin-top:4px">${cb.code}</div>
+      <div style="font-size:12px;font-weight:bold;color:#1A237E">${parseFloat(cb.prix).toFixed(2)} MAD</div>
+    </div>`).join("");
+  setTimeout(()=>{ vars.forEach((cb,i)=>_dessinerCB("cb-var-"+i, cb.code)); },100);
+}
+
+function _genCode(nom){
+  let h=0; for(const c of nom) h=((h<<5)-h)+c.charCodeAt(0);
+  return "6"+Math.abs(h).toString().padStart(12,"0").slice(0,12);
+}
+
+function _dessinerCB(id, code){
+  const c = document.getElementById(id); if(!c) return;
+  if(typeof JsBarcode!=="undefined"){
+    try{ JsBarcode(c,code,{format:"CODE128",width:2,height:55,displayValue:true,fontSize:11,margin:6}); }
+    catch(e){ c.getContext("2d").fillText(code,5,20); }
+  } else {
+    // Attendre que JsBarcode soit chargé
+    setTimeout(()=>_dessinerCB(id,code),500);
+  }
+}
+
+function imprimerCodeBarre(){
+  if(!_cbGenProduit){ _toast("⚠️ Générez d'abord un code-barres","#E65100"); return; }
+  const w = window.open("","_blank","width=420,height=350");
+  let items = "";
+  const mc = document.getElementById("cb-gen-canvas");
+  if(mc) items += `\x3cdiv class="ci"\x3e\x3ch3\x3e${_cbGenProduit.nom}\x3c/h3\x3e\x3cimg src="${mc.toDataURL()}"\x3e\x3cp\x3e${document.getElementById("cb-gen-code").textContent}\x3c/p\x3e\x3cp class="px"\x3e${_cbGenProduit.prix.toFixed(2)} MAD\x3c/p\x3e\x3c/div\x3e`;
+  (_cbGenProduit.codes_barres||[]).forEach((cb,i)=>{
+    const vc=document.getElementById("cb-var-"+i);
+    items+=`\x3cdiv class="ci"\x3e\x3ch3\x3e${_cbGenProduit.nom} — ${cb.nom_variante||'V'+(i+1)}\x3c/h3\x3e${vc?`\x3cimg src="${vc.toDataURL()}"\x3e`:""}\x3cp\x3e${cb.code}\x3c/p\x3e\x3cp class="px"\x3e${parseFloat(cb.prix).toFixed(2)} MAD\x3c/p\x3e\x3c/div\x3e`;
+  });
+  w.document.write('\x3c!DOCTYPE html\x3e\x3chtml\x3e\x3chead\x3e\x3cmeta charset="UTF-8"\x3e\x3ctitle\x3eCodes-barres\x3c/title\x3e\x3cstyle\x3ebody{font-family:sans-serif;text-align:center;padding:10px}.ci{border:1px solid #ddd;border-radius:8px;padding:10px;margin:8px auto;display:inline-block;min-width:180px;vertical-align:top}h3{font-size:13px;margin:4px 0}p{font-size:11px;color:#555;margin:2px 0}.px{font-weight:bold;color:#1A237E;font-size:13px}.btn{display:block;margin:12px auto;padding:8px 20px;background:#1565C0;color:#fff;border:none;border-radius:8px;cursor:pointer}@media print{.btn{display:none}}\x3c/style\x3e\x3c/head\x3e\x3cbody\x3e'+items+'\x3cbutton class="btn" onclick="window.print()"\x3e🖨️ Imprimer\x3c/button\x3e\x3c/body\x3e\x3c/html\x3e');
+  w.document.close();
+  setTimeout(()=>w.print(),600);
+}
+
+// ---- STOCK ----
+async function chargerStock() {
+  _stockCache = [];  // vider le cache
+  const r = await fetch("/api/stock");
+  const d = await r.json();
+  const tbody = document.getElementById("stock-body");
+  tbody.innerHTML = d.map(p => {
+    const badge = p.stock <= 0 ? `<span class="badge-rupture">🔴 RUPTURE</span>`
+                : p.alerte    ? `<span class="badge-alerte">⚠️ ${p.stock}</span>`
+                              : `<span class="badge-ok">✅ OK</span>`;
+    return `<tr><td>${p.categorie}</td><td>${p.nom}</td><td>${p.stock}</td><td>${badge}</td>
+    <td><input type="number" value="${p.stock}" style="width:70px;padding:4px;border:1px solid #ddd;border-radius:4px" id="s-${encodeURIComponent(p.nom)}">
+    <button class="btn btn-blue" style="padding:4px 8px;font-size:11px" onclick="majStock('${p.nom}')">✔</button></td></tr>`;
+  }).join("");
+}
+async function majStock(nom) {
+  const val = document.getElementById("s-"+encodeURIComponent(nom)).value;
+  await fetch("/api/stock/modifier",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nom,stock:parseInt(val)})});
+  chargerStock(); _toast("✅ Stock mis à jour");
+}
+
+// ---- ACHATS ----
+async function chargerAchats() {
+  const r = await fetch("/api/stats?login=Tous");
+  // Charger achats depuis les données
+  const res = await fetch("/gerant");
+}
+async function ajouterAchat() {
+  const body = {
+    date:      document.getElementById("a-date").value,
+    fournisseur:document.getElementById("a-fourn").value,
+    produit:   document.getElementById("a-produit").value,
+    qte:       parseFloat((document.getElementById("a-qte").value||"1").replace(",","."))||1,
+    prix_unit: parseFloat((document.getElementById("a-prix").value||"0").replace(",","."))||0,
+    note:      document.getElementById("a-note").value,
+    maj_stock: document.getElementById("a-stock").checked,
+  };
+  const r = await fetch("/api/achat/ajouter",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d = await r.json();
+  if(d.cump){
+    _toast(`✅ Achat enregistré — Prix d'achat moyen mis à jour : ${d.cump.ancien_prix_achat.toFixed(2)} → ${d.cump.nouveau_prix_achat.toFixed(2)} MAD`, "#2E7D32", 4000);
+  } else {
+    _toast("✅ Achat enregistré");
+  }
+  setTimeout(()=>location.reload(),1200);
+}
+
+// ===== SUGGESTION PRIX D'ACHAT =====
+async function suggererPrixAchat(){
+  const produit = document.getElementById("a-produit").value.trim();
+  const fournisseur = document.getElementById("a-fourn").value.trim();
+  const zone = document.getElementById("a-prix-suggere");
+  if(!produit){ zone.textContent = ""; return; }
+
+  const r = await fetch(`/api/produit/prix_achat_suggere?produit=${encodeURIComponent(produit)}&fournisseur=${encodeURIComponent(fournisseur)}`);
+  const d = await r.json();
+  if(!d.ok){ zone.textContent = ""; return; }
+
+  const parts = [];
+  if(d.prix_achat_actuel > 0){
+    parts.push(`Prix d'achat moyen actuel : <b>${d.prix_achat_actuel.toFixed(2)} MAD</b>`);
+  }
+  if(d.dernier_prix_achat !== null){
+    const ou = d.dernier_fournisseur ? ` chez ${d.dernier_fournisseur}` : "";
+    parts.push(`Dernier prix payé${ou} (${d.dernier_date}) : <b>${d.dernier_prix_achat.toFixed(2)} MAD</b>`);
+  }
+  zone.innerHTML = parts.length ? "💡 " + parts.join(" — ") : "";
+
+  // Pré-remplir le champ prix unitaire s'il est vide
+  const champPrix = document.getElementById("a-prix");
+  if(!champPrix.value){
+    if(d.dernier_prix_achat !== null) champPrix.value = d.dernier_prix_achat.toFixed(2);
+    else if(d.prix_achat_actuel > 0) champPrix.value = d.prix_achat_actuel.toFixed(2);
+  }
+}
+async function ajouterFournisseur() {
+  const body={nom:document.getElementById("f-nom").value,telephone:document.getElementById("f-tel").value,email:document.getElementById("f-email").value,adresse:document.getElementById("f-adr").value,note:""};
+  await fetch("/api/fournisseur/ajouter",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  _toast("✅ Fournisseur ajouté"); setTimeout(()=>location.reload(),1000);
+}
+
+async function supprimerFournisseur(id, nom){
+  if(!confirm(`Supprimer le fournisseur « ${nom} » ?`)) return;
+  const r = await fetch("/api/fournisseur/supprimer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  const d = await r.json();
+  if(d.ok){
+    _toast("✅ Fournisseur supprimé"); setTimeout(()=>location.reload(),800);
+  } else {
+    _toast("❌ "+(d.msg||"Erreur"), "#C62828");
+  }
+}
+
+// ===== CHÈQUES FOURNISSEURS =====
+let _cheques = [];
+
+async function chargerCheques(){
+  const r = await fetch("/api/cheques_fournisseurs");
+  _cheques = await r.json();
+  afficherCheques();
+}
+
+function afficherCheques(){
+  const tbody = document.getElementById("cheques-body");
+  if(!tbody) return;
+  if(!_cheques.length){
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:12px;color:#888">Aucun chèque enregistré</td></tr>';
+    return;
+  }
+  // Trier par date d'échéance croissante (les plus proches en premier)
+  const triee = [..._cheques].sort((a,b) => (a.date_echeance||"9999").localeCompare(b.date_echeance||"9999"));
+  const today = new Date().toISOString().split("T")[0];
+  tbody.innerHTML = triee.map(ch => {
+    const enRetard = ch.statut==="en_attente" && ch.date_echeance && ch.date_echeance < today;
+    const couleurLigne = ch.statut==="encaisse" ? "#E8F5E9" : (enRetard ? "#FFEBEE" : "");
+    const badge = ch.statut==="encaisse"
+      ? '<span style="background:#2E7D32;color:#fff;padding:2px 8px;border-radius:6px;font-size:11px">✅ Encaissé</span>'
+      : enRetard
+        ? '<span style="background:#C62828;color:#fff;padding:2px 8px;border-radius:6px;font-size:11px">⚠️ Échu</span>'
+        : '<span style="background:#E65100;color:#fff;padding:2px 8px;border-radius:6px;font-size:11px">⏳ En attente</span>';
+    return `
+    <tr style="background:${couleurLigne}">
+      <td>${ch.fournisseur}</td>
+      <td style="font-family:monospace">${ch.numero}</td>
+      <td style="font-weight:bold">${ch.montant.toFixed(2)} MAD</td>
+      <td>${ch.date_emission||"—"}</td>
+      <td>${ch.date_echeance||"—"}</td>
+      <td>${badge}</td>
+      <td>${ch.note||""}</td>
+      <td>
+        ${ch.statut==="en_attente"
+          ? `<button class="btn btn-green" style="padding:4px 8px;font-size:11px" onclick="toggleStatutCheque('${ch.id}','encaisse')">✅ Marquer encaissé</button>`
+          : `<button class="btn btn-grey" style="padding:4px 8px;font-size:11px" onclick="toggleStatutCheque('${ch.id}','en_attente')">↩️ Annuler</button>`}
+        <button class="btn btn-red" style="padding:4px 8px;font-size:11px" onclick="supprimerCheque('${ch.id}')">🗑</button>
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+async function ajouterCheque(){
+  const body = {
+    fournisseur:    document.getElementById("ch-fourn").value.trim(),
+    numero:         document.getElementById("ch-numero").value.trim(),
+    montant:        parseFloat(document.getElementById("ch-montant").value)||0,
+    date_emission:  document.getElementById("ch-emission").value,
+    date_echeance:  document.getElementById("ch-echeance").value,
+    note:           document.getElementById("ch-note").value.trim(),
+  };
+  if(!body.fournisseur){ _toast("⚠️ Le fournisseur est obligatoire","#E65100"); return; }
+  if(!body.numero){ _toast("⚠️ Le numéro de chèque est obligatoire","#E65100"); return; }
+  if(body.montant<=0){ _toast("⚠️ Montant invalide","#E65100"); return; }
+
+  const r = await fetch("/api/cheques_fournisseurs/ajouter",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d = await r.json();
+  if(d.ok){
+    document.getElementById("ch-fourn").value = "";
+    document.getElementById("ch-numero").value = "";
+    document.getElementById("ch-montant").value = "";
+    document.getElementById("ch-echeance").value = "";
+    document.getElementById("ch-note").value = "";
+    _toast("✅ Chèque enregistré");
+    chargerCheques();
+  } else {
+    _toast("❌ "+(d.msg||"Erreur"), "#C62828");
+  }
+}
+
+async function toggleStatutCheque(id, statut){
+  await fetch("/api/cheques_fournisseurs/statut",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,statut})});
+  chargerCheques();
+}
+
+async function supprimerCheque(id){
+  if(!confirm("Supprimer ce chèque ?")) return;
+  await fetch("/api/cheques_fournisseurs/supprimer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  chargerCheques();
+}
+
+// =====================================================================
+//  LIVREURS
+// =====================================================================
+let _livreursListe = [];
+
+async function chargerLivreursTab(){
+  const r = await fetch("/api/livreurs/liste");
+  const d = await r.json();
+  _livreursListe = d.livreurs || [];
+
+  const opts = _livreursListe.map(l=>`<option value="${l.login}">${l.nom}</option>`).join("");
+  document.getElementById("jlv-select").innerHTML = '<option value="">Tous les livreurs</option>' + opts;
+  document.getElementById("detail-liv-select").innerHTML = opts || '<option value="">Aucun livreur configuré</option>';
+
+  if(!_livreursListe.length){
+    _toast("ℹ️ Aucun compte avec le rôle Livreur. Créez-en un dans Utilisateurs.", "#E65100", 4000);
+  }
+
+  chargerSoldesLivreurs();
+  chargerDetailLivreur();
+  chargerPositionsLivreurs();
+  chargerPerformanceLivreurs();
+  chargerJournalLivreurs();
+  chargerBonsCommandeGerant();
+}
+
+// ---- Soldes dus par les livreurs ----
+async function chargerSoldesLivreurs(){
+  const r = await fetch("/api/livreurs/soldes");
+  const d = await r.json();
+  const tbody = document.getElementById("soldes-livreurs-body");
+  const livreurs = d.livreurs || [];
+  if(!livreurs.length){
+    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:12px;color:#888">Aucun compte Livreur configuré</td></tr>';
+    return;
+  }
+  tbody.innerHTML = livreurs.map(l=>{
+    const stockTxt = l.stock.length
+      ? l.stock.map(s=>`${s.nom} x${s.qte}`).join(", ")
+      : '<span style="color:#aaa">vide</span>';
+    return `
+    <tr>
+      <td style="font-weight:bold">${l.nom}</td>
+      <td style="font-weight:bold;color:${l.solde_du>0?'#C62828':'#2E7D32'}">${l.solde_du.toFixed(2)} MAD</td>
+      <td style="font-size:12px">${stockTxt}</td>
+      <td>${l.solde_du>0 ? `<button class="btn btn-green" style="padding:6px 10px;font-size:11px" onclick="reglerSoldeLivreur('${l.login}','${l.nom.replace(/'/g,"\\\\'")}',${l.solde_du})">✔ Marquer comme réglé</button>` : ''}</td>
+    </tr>`;
+  }).join("");
+}
+
+async function reglerSoldeLivreur(login, nom, solde){
+  if(!confirm(`Confirmer que ${nom} a remis ${solde.toFixed(2)} MAD ? Son solde sera remis à zéro et un mouvement d'entrée en espèces sera enregistré.`)) return;
+  const r = await fetch("/api/livreurs/solde/regler",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({livreur_login:login})});
+  const d = await r.json();
+  if(d.ok){
+    _toast(`✅ Solde réglé : ${d.montant_regle.toFixed(2)} MAD`);
+    chargerSoldesLivreurs();
+  } else {
+    _toast("❌ "+(d.msg||"Erreur"), "#C62828");
+  }
+}
+
+// ---- Détail par livreur : produits vendus (temps réel) + produits achetés/chargés ----
+async function chargerDetailLivreur(){
+  const login = document.getElementById("detail-liv-select").value;
+  const tbodyVentes = document.getElementById("detail-ventes-body");
+  const tbodyAchats = document.getElementById("detail-achats-body");
+  if(!login){
+    tbodyVentes.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:12px;color:#888">Sélectionnez un livreur</td></tr>';
+    tbodyAchats.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:12px;color:#888">Sélectionnez un livreur</td></tr>';
+    return;
+  }
+
+  // Produits vendus par le livreur (suivi personnel, temps réel)
+  const r1 = await fetch(`/api/livreur/tournee?login=${login}`);
+  const d1 = await r1.json();
+  const ventes = d1.ventes || [];
+  if(!ventes.length){
+    tbodyVentes.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:12px;color:#888">Aucune vente enregistrée par ce livreur</td></tr>';
+  } else {
+    const icones = {especes:"💵",tpe:"💳",cheque:"📄",credit:"🤝"};
+    tbodyVentes.innerHTML = ventes.map(v=>`
+      <tr>
+        <td>${v.date}</td>
+        <td>${v.heure}</td>
+        <td style="font-weight:bold">${v.produit}</td>
+        <td>${v.qte}</td>
+        <td>${v.prix.toFixed(2)} MAD</td>
+        <td style="font-weight:bold;color:#2E7D32">${v.total.toFixed(2)} MAD</td>
+        <td>${icones[v.mode_paiement]||v.mode_paiement}</td>
+        <td>${v.client_nom||""}</td>
+      </tr>`).join("");
+  }
+
+  // Produits achetés / chargés dans la camionnette par le gérant
+  const r2 = await fetch(`/api/livreurs/journal?login=${login}`);
+  const d2 = await r2.json();
+  const chargements = d2.ventes || [];
+  if(!chargements.length){
+    tbodyAchats.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:12px;color:#888">Aucun chargement enregistré pour ce livreur</td></tr>';
+    return;
+  }
+  const lignes = [];
+  chargements.forEach(ch=>{
+    (ch.articles||[]).forEach(a=>{
+      lignes.push(`
+        <tr>
+          <td>${ch.date}</td>
+          <td>${ch.heure}</td>
+          <td style="font-weight:bold">${a.nom}</td>
+          <td>${a.qte}</td>
+          <td style="font-weight:bold;color:#1565C0">${a.sous_total.toFixed(2)} MAD</td>
+        </tr>`);
+    });
+  });
+  tbodyAchats.innerHTML = lignes.join("");
+}
+
+
+// ---- Positions GPS ----
+async function chargerPositionsLivreurs(){
+  const r = await fetch("/api/livreurs/positions");
+  const d = await r.json();
+  const tbody = document.getElementById("positions-body");
+  const positions = d.positions || [];
+  if(!positions.length){
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:12px;color:#888">Aucune position partagée pour le moment</td></tr>';
+    return;
+  }
+  tbody.innerHTML = positions.map(p=>`
+    <tr>
+      <td>${p.nom}</td>
+      <td>${p.lat.toFixed(5)}</td>
+      <td>${p.lng.toFixed(5)}</td>
+      <td>${p.date}</td>
+      <td>${p.heure}</td>
+      <td><a href="https://www.google.com/maps?q=${p.lat},${p.lng}" target="_blank" class="btn btn-blue" style="padding:4px 8px;font-size:11px;display:inline-block;text-decoration:none">🗺️ Voir</a></td>
+    </tr>`).join("");
+}
+
+// ---- Performance livreurs ----
+async function chargerPerformanceLivreurs(){
+  const debut = document.getElementById("perf-debut").value;
+  const fin   = document.getElementById("perf-fin").value;
+  let url = "/api/livreurs/performance";
+  const params = [];
+  if(debut) params.push("debut="+debut);
+  if(fin)   params.push("fin="+fin);
+  if(params.length) url += "?"+params.join("&");
+
+  const r = await fetch(url);
+  const d = await r.json();
+  const tbody = document.getElementById("performance-body");
+  const livreurs = d.livreurs || [];
+  if(!livreurs.length){
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:12px;color:#888">Aucun chargement sur cette période</td></tr>';
+    document.getElementById("performance-evolution").innerHTML = "";
+    return;
+  }
+  tbody.innerHTML = livreurs.map(l=>`
+    <tr>
+      <td style="font-weight:bold">${l.nom}</td>
+      <td>${l.nb_chargements}</td>
+      <td style="font-weight:bold;color:#2E7D32">${l.total_ca.toFixed(2)} MAD</td>
+      <td>${l.panier_moyen.toFixed(2)} MAD</td>
+      <td style="font-weight:bold;color:${l.solde_du>0?'#C62828':'#2E7D32'}">${l.solde_du.toFixed(2)} MAD</td>
+    </tr>`).join("");
+
+  // Évolution jour par jour, par livreur
+  const evoDiv = document.getElementById("performance-evolution");
+  evoDiv.innerHTML = livreurs.map(l=>{
+    if(!l.evolution.length) return "";
+    const rows = l.evolution.map(e=>`
+      <tr>
+        <td>${e.date}</td>
+        <td>${e.nb}</td>
+        <td>${e.total_ca.toFixed(2)} MAD</td>
+      </tr>`).join("");
+    return `
+      <h4 style="margin:14px 0 6px;color:#1A237E;font-size:13px">📈 Évolution — ${l.nom}</h4>
+      <table>
+        <thead><tr><th>Date</th><th>Nb chargements</th><th>CA</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  }).join("");
+}
+
+// ---- Historique des chargements (ventes mode "livreur") ----
+async function chargerJournalLivreurs(){
+  const login = document.getElementById("jlv-select").value;
+  const debut = document.getElementById("jlv-debut").value;
+  const fin   = document.getElementById("jlv-fin").value;
+  let url = "/api/livreurs/journal";
+  const params = [];
+  if(login) params.push("login="+login);
+  if(debut) params.push("debut="+debut);
+  if(fin)   params.push("fin="+fin);
+  if(params.length) url += "?"+params.join("&");
+
+  const r = await fetch(url);
+  const d = await r.json();
+  document.getElementById("jlv-total").textContent = d.total.toFixed(2)+" MAD";
+  document.getElementById("jlv-nb").textContent = d.nb;
+
+  const tbody = document.getElementById("journal-livreurs-body");
+  const ventes = d.ventes || [];
+  if(!ventes.length){
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:12px;color:#888">Aucun chargement sur cette période</td></tr>';
+    return;
+  }
+  tbody.innerHTML = ventes.map(v=>{
+    const detail = (v.articles||[]).map(a=>`${a.nom} x${a.qte}`).join(", ");
+    return `
+    <tr>
+      <td>${v.date}</td>
+      <td>${v.heure}</td>
+      <td style="font-weight:bold">${v.livreur_nom||""}</td>
+      <td style="font-size:12px">${detail}</td>
+      <td style="font-weight:bold;color:#2E7D32">${v.total.toFixed(2)} MAD</td>
+      <td>${v.vendeur}</td>
+    </tr>`;
+  }).join("");
+}
+
+// ---- Bons de commande (vue gérant) ----
+async function chargerBonsCommandeGerant(){
+  const statut = document.getElementById("bcg-statut").value;
+  let url = "/api/livreur/bons_commande";
+  if(statut) url += "?statut="+statut;
+
+  const r = await fetch(url);
+  const d = await r.json();
+  const tbody = document.getElementById("bons-commande-body");
+  const bons = d.bons || [];
+  if(!bons.length){
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:12px;color:#888">Aucun bon de commande</td></tr>';
+    return;
+  }
+  tbody.innerHTML = bons.map(b=>{
+    const detail = b.articles.map(a=>`${a.nom} x${a.qte}`).join(", ");
+    const statutLabel = b.statut==="livre" ? "✅ Livré" : "⏳ En attente";
+    const statutColor = b.statut==="livre" ? "#2E7D32" : "#E65100";
+    const autreStatut = b.statut==="livre" ? "en_attente" : "livre";
+    const autreLabel  = b.statut==="livre" ? "⏳ Marquer en attente" : "✅ Marquer comme livré";
+    return `
+    <tr>
+      <td>${b.date}</td>
+      <td>${b.heure}</td>
+      <td style="font-weight:bold">${b.livreur_nom}</td>
+      <td>${b.client_nom}${b.client_tel ? '<br><span style="font-size:11px;color:#888">'+b.client_tel+'</span>' : ''}</td>
+      <td style="font-size:12px">${detail}</td>
+      <td style="font-weight:bold;color:#2E7D32">${b.total.toFixed(2)} MAD</td>
+      <td style="font-weight:bold;color:${statutColor}">${statutLabel}</td>
+      <td style="font-size:12px;font-style:italic">${b.note||""}</td>
+      <td><button class="btn btn-grey" style="width:auto;font-size:11px;padding:5px 8px;margin:0" onclick="changerStatutBonGerant('${b.id}','${autreStatut}')">${autreLabel}</button></td>
+    </tr>`;
+  }).join("");
+}
+
+async function changerStatutBonGerant(id, statut){
+  const r = await fetch("/api/livreurs/bon_commande/statut",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id, statut})});
+  const d = await r.json();
+  if(d.ok){
+    _toast("✅ Statut mis à jour");
+    chargerBonsCommandeGerant();
+  } else {
+    _toast("❌ "+(d.msg||"Erreur"), "#C62828");
+  }
+}
+
+// =====================================================================
+//  ASSISTANT (moteur de règles local, sans IA externe)
+// =====================================================================
+let _assistantChartInstance = null;
+let _assistantHistorique = []; // [{role:'user'|'assistant', texte}]
+
+function assistantSuggestion(btn){
+  document.getElementById("assistant-input").value = btn.textContent;
+  assistantEnvoyer();
+}
+
+function _assistantAjouterMessage(role, html){
+  const zone = document.getElementById("assistant-messages");
+  const div = document.createElement("div");
+  div.style.marginBottom = "10px";
+  div.style.display = "flex";
+  div.style.justifyContent = role==="user" ? "flex-end" : "flex-start";
+  const bulle = document.createElement("div");
+  bulle.style.maxWidth = "85%";
+  bulle.style.padding = "10px 12px";
+  bulle.style.borderRadius = "10px";
+  bulle.style.fontSize = "13px";
+  bulle.style.whiteSpace = "pre-wrap";
+  bulle.style.background = role==="user" ? "#1A237E" : "#fff";
+  bulle.style.color = role==="user" ? "#fff" : "#333";
+  bulle.style.boxShadow = role==="user" ? "none" : "0 1px 3px rgba(0,0,0,.1)";
+  bulle.innerHTML = html;
+  div.appendChild(bulle);
+  zone.appendChild(div);
+  zone.scrollTop = zone.scrollHeight;
+  return bulle;
+}
+
+async function assistantEnvoyer(){
+  const input = document.getElementById("assistant-input");
+  const question = input.value.trim();
+  if(!question) return;
+  input.value = "";
+
+  _assistantAjouterMessage("user", question.replace(/</g,"&lt;"));
+  const bulleAttente = _assistantAjouterMessage("assistant", "⏳ ...");
+
+  try{
+    const r = await fetch("/api/assistant/poser_question", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({question})});
+    const d = await r.json();
+    bulleAttente.remove();
+
+    if(!d.ok){
+      _assistantAjouterMessage("assistant", "❌ "+(d.msg||"Erreur"));
+      return;
+    }
+
+    if(d.type === "texte"){
+      _assistantAjouterMessage("assistant", (d.reponse||"").replace(/</g,"&lt;"));
+    } else if(d.type === "action_proposee"){
+      const bulle = _assistantAjouterMessage("assistant", (d.reponse||"").replace(/</g,"&lt;"));
+      const boutons = document.createElement("div");
+      boutons.style.marginTop = "8px";
+      boutons.style.display = "flex";
+      boutons.style.gap = "6px";
+      const btnOui = document.createElement("button");
+      btnOui.textContent = "✅ Confirmer";
+      btnOui.style.cssText = "background:#2E7D32;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer";
+      btnOui.onclick = async () => {
+        boutons.remove();
+        const r2 = await fetch("/api/assistant/executer_action", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({action:d.action})});
+        const d2 = await r2.json();
+        _assistantAjouterMessage("assistant", d2.ok ? ("✅ "+d2.msg) : ("❌ "+(d2.msg||"Erreur")));
+      };
+      const btnNon = document.createElement("button");
+      btnNon.textContent = "✖ Annuler";
+      btnNon.style.cssText = "background:#C62828;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer";
+      btnNon.onclick = () => { boutons.remove(); _assistantAjouterMessage("assistant","Action annulée."); };
+      boutons.appendChild(btnOui);
+      boutons.appendChild(btnNon);
+      bulle.appendChild(boutons);
+    } else if(d.type === "graphique"){
+      _assistantAjouterMessage("assistant", (d.reponse||"").replace(/</g,"&lt;"));
+      const zone = document.getElementById("assistant-messages");
+      const wrap = document.createElement("div");
+      wrap.style.background = "#fff";
+      wrap.style.borderRadius = "10px";
+      wrap.style.padding = "10px";
+      wrap.style.marginBottom = "10px";
+      wrap.style.boxShadow = "0 1px 3px rgba(0,0,0,.1)";
+      const canvas = document.createElement("canvas");
+      canvas.style.maxHeight = "260px";
+      wrap.appendChild(canvas);
+      zone.appendChild(wrap);
+      zone.scrollTop = zone.scrollHeight;
+
+      if(_assistantChartInstance) _assistantChartInstance.destroy();
+      _assistantChartInstance = new Chart(canvas, {
+        type: "line",
+        data: {
+          labels: d.graphique.labels,
+          datasets: [{
+            label: d.graphique.titre,
+            data: d.graphique.valeurs,
+            borderColor: "#1A237E",
+            backgroundColor: "rgba(26,35,126,0.1)",
+            fill: true,
+            tension: 0.3,
+          }]
+        },
+        options: { responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}} }
+      });
+    }
+  } catch(e){
+    bulleAttente.remove();
+    _assistantAjouterMessage("assistant", "❌ Erreur réseau");
+  }
+}
+
+// ---- UTILISATEURS ----
+let editingUser = null;  // login en cours de modification
+
+function editerUser(login, nom, role) {
+  editingUser = login;
+  document.getElementById("u-login").value   = login;
+  document.getElementById("u-login").disabled = true;
+  document.getElementById("u-nom").value     = nom;
+  document.getElementById("u-mdp").value     = "";
+  document.getElementById("u-mdp").placeholder = "Nouveau PIN (laisser vide = inchangé)";
+  document.getElementById("u-role").value    = role;
+  document.getElementById("user-form-title").textContent = "✏️ Modifier : " + login;
+  document.getElementById("user-form-btn").textContent   = "💾 Enregistrer";
+  document.getElementById("user-form-btn").style.background = "#1565C0";
+  document.getElementById("user-cancel-btn").style.display  = "";
+  document.getElementById("user-msg").textContent = "";
+  // Scroll vers le formulaire
+  document.getElementById("user-form-card").scrollIntoView({behavior:"smooth"});
+}
+
+function annulerEditUser() {
+  editingUser = null;
+  document.getElementById("u-login").value     = "";
+  document.getElementById("u-login").disabled  = false;
+  document.getElementById("u-nom").value       = "";
+  document.getElementById("u-mdp").value       = "";
+  document.getElementById("u-mdp").placeholder = "Code PIN";
+  document.getElementById("u-role").value      = "vendeur";
+  document.getElementById("user-form-title").textContent  = "➕ Ajouter un utilisateur";
+  document.getElementById("user-form-btn").textContent    = "➕ Ajouter";
+  document.getElementById("user-form-btn").style.background = "#2E7D32";
+  document.getElementById("user-cancel-btn").style.display  = "none";
+  document.getElementById("user-msg").textContent = "";
+}
+
+async function soumettreUser() {
+  const msg = document.getElementById("user-msg");
+  if (editingUser) {
+    // Mode modification
+    const body = {
+      login: editingUser,
+      nom:   document.getElementById("u-nom").value.trim(),
+      role:  document.getElementById("u-role").value,
+      mdp:   document.getElementById("u-mdp").value,
+    };
+    if (!body.nom) { msg.style.color="#C62828"; msg.textContent="❌ Le nom est obligatoire."; return; }
+    msg.style.color="#546E7A"; msg.textContent="⏳ Enregistrement…";
+    const r = await fetch("/api/utilisateur/modifier",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const d = await r.json();
+    if (d.ok) {
+      msg.style.color="#2E7D32"; msg.textContent="✅ Utilisateur modifié !";
+      setTimeout(() => location.reload(), 800);
+    } else {
+      msg.style.color="#C62828"; msg.textContent="❌ "+(d.msg||"Erreur");
+    }
+  } else {
+    // Mode ajout
+    const body = {
+      login: document.getElementById("u-login").value.trim(),
+      nom:   document.getElementById("u-nom").value.trim(),
+      mdp:   document.getElementById("u-mdp").value,
+      role:  document.getElementById("u-role").value,
+    };
+    if (!body.login) { msg.style.color="#C62828"; msg.textContent="❌ L'identifiant est obligatoire."; return; }
+    if (!body.nom)   { msg.style.color="#C62828"; msg.textContent="❌ Le nom est obligatoire."; return; }
+    if (!body.mdp)   { msg.style.color="#C62828"; msg.textContent="❌ Le code PIN est obligatoire."; return; }
+    msg.style.color="#546E7A"; msg.textContent="⏳ Ajout…";
+    const r = await fetch("/api/utilisateur/ajouter",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const d = await r.json();
+    if (d.ok) {
+      msg.style.color="#2E7D32"; msg.textContent="✅ Utilisateur ajouté !";
+      setTimeout(() => location.reload(), 800);
+    } else {
+      msg.style.color="#C62828"; msg.textContent="❌ "+(d.msg||"Erreur");
+    }
+  }
+}
+
+async function ajouterUser() { soumettreUser(); }  // compat
+
+async function supprimerUser(login) {
+  if (!confirm(`Supprimer l'utilisateur « ${login} » ?`)) return;
+  const r = await fetch("/api/utilisateur/supprimer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({login})});
+  const d = await r.json();
+  if (d.ok) {
+    const tr = document.getElementById("tr-"+login);
+    if(tr) tr.remove();
+  } else _toast("❌ Erreur lors de la suppression","#C62828");
+}
+
+// ---- TICKET ----
+function toggleTVA(){
+  const on = document.getElementById("t-tva").checked;
+  document.getElementById("t-tva-zone").style.display = on?"flex":"none";
+}
+
+function _collecterConfigTicket(){
+  return {
+    nom_commerce:   document.getElementById("t-nom").value,
+    slogan:         document.getElementById("t-slogan").value,
+    adresse:        document.getElementById("t-adr").value,
+    ville:          document.getElementById("t-ville").value,
+    telephone:      document.getElementById("t-tel").value,
+    email:          document.getElementById("t-email").value,
+    site_web:       document.getElementById("t-site").value,
+    ice:            document.getElementById("t-ice").value,
+    rc:             document.getElementById("t-rc").value,
+    message_haut:   document.getElementById("t-msghaut").value,
+    message_bas:    document.getElementById("t-msg").value,
+    format_ticket:  document.getElementById("t-fmt").value,
+    afficher_logo:       document.getElementById("t-logo").checked,
+    afficher_date:       document.getElementById("t-date").checked,
+    afficher_serveur:    document.getElementById("t-serv").checked,
+    afficher_separateur: document.getElementById("t-sep").checked,
+    afficher_notes_cuisine: document.getElementById("t-notes").checked,
+    afficher_qr_menu:    document.getElementById("t-qr-menu").checked,
+    afficher_tva:        document.getElementById("t-tva").checked,
+    taux_tva:       parseInt(document.getElementById("t-taux").value)||20,
+    facture_titre:  document.getElementById("t-factitle").value,
+    facture_conditions: document.getElementById("t-cond").value,
+    facture_rib:    document.getElementById("t-rib").value,
+    cuisine_titre:             document.getElementById("t-cuis-titre").value,
+    cuisine_afficher_commerce: document.getElementById("t-cuis-commerce").checked,
+    cuisine_afficher_table:    document.getElementById("t-cuis-table").checked,
+    cuisine_afficher_id:       document.getElementById("t-cuis-id").checked,
+  };
+}
+
+async function sauvegarderTicket(){
+  const msg  = document.getElementById("t-msg-save");
+  const body = _collecterConfigTicket();
+  msg.style.color="#546E7A"; msg.textContent="⏳ Enregistrement…";
+  const r = await fetch("/api/ticket/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d = await r.json();
+  msg.style.color = d.ok?"#2E7D32":"#C62828";
+  msg.textContent = d.ok?"✅ Configuration sauvegardée !":"❌ Erreur";
+}
+
+async function apercuTicket(){
+  const body = _collecterConfigTicket();
+  const r = await fetch("/api/ticket/apercu",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d = await r.json();
+  if(d.ok){
+    document.getElementById("t-apercu").textContent = d.apercu;
+    document.getElementById("t-apercu-cuisine").textContent = d.apercu_cuisine;
+  }
+}
+
+let _qrMenuGenere = false;
+function genererQrMenu(){
+  const zone = document.getElementById("qr-menu-div");
+  const urlSpan = document.getElementById("qr-menu-url");
+  // Utiliser l'IP réseau réelle du serveur (injectée par Flask)
+  // pour que le QR code fonctionne depuis un téléphone sur le même réseau WiFi.
+  const urlMenu = "{{ url_base_reseau }}/menu";
+  urlSpan.textContent = urlMenu;
+
+  if(_qrMenuGenere) return; // déjà généré, pas besoin de régénérer à chaque clic d'onglet
+  if(typeof QRCode === "undefined"){
+    zone.innerHTML = '<p style="font-size:11px;color:#C62828;text-align:center;padding:10px">QR indisponible<br>(connexion internet requise)</p>';
+    return;
+  }
+  new QRCode(zone, {
+    text: urlMenu,
+    width: 160,
+    height: 160,
+    colorDark: "#1A237E",
+    colorLight: "#ffffff",
+    correctLevel: QRCode.CorrectLevel.M,
+  });
+  _qrMenuGenere = true;
+}
+
+function imprimerQrMenu(){
+  const urlMenu = "{{ url_base_reseau }}/menu";
+  const img = document.querySelector("#qr-menu-div img");
+  const imgSrc = img ? img.src : "";
+  const fenetre = window.open("", "_blank");
+  fenetre.document.open();
+  fenetre.document.write(
+    '\x3c!DOCTYPE html\x3e\x3chtml\x3e\x3chead\x3e\x3cmeta charset="UTF-8"\x3e\x3ctitle\x3eQR Menu\x3c/title\x3e' +
+    '\x3cstyle\x3ebody{font-family:\'Segoe UI\',sans-serif;text-align:center;padding:40px}' +
+    'img{width:280px;height:280px;margin:20px auto}h2{color:#1A237E}' +
+    'p{color:#666;font-size:13px;word-break:break-all}\x3c/style\x3e\x3c/head\x3e\x3cbody\x3e' +
+    '\x3ch2\x3e{{ br.emoji }} {{ br.nom_app }}\x3c/h2\x3e' +
+    '\x3cp\x3eScannez pour voir notre menu complet avec les prix\x3c/p\x3e' +
+    '\x3cimg src="' + imgSrc + '"\x3e' +
+    '\x3cp\x3e' + urlMenu + '\x3c/p\x3e' +
+    '\x3c/body\x3e\x3c/html\x3e'
+  );
+  fenetre.document.close();
+  fenetre.onload = () => fenetre.print();
+  setTimeout(() => { try{ fenetre.print(); }catch(e){} }, 400);
+}
+
+async function genererFacture(){
+  const vente_id = document.getElementById("t-vente-sel").value;
+  if(!vente_id){ _toast("⚠️ Choisissez une vente dans la liste","#E65100"); return; }
+  const r = await fetch("/api/facture/generer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({vente_id})});
+  const d = await r.json();
+  if(d.ticket){
+    const w = window.open("","_blank","width=600,height=800");
+    const ht2 = ['<!DOCTYPE html>\x3chtml\x3e\x3chead\x3e\x3cmeta charset="UTF-8"\x3e\x3ctitle\x3eFacture\x3c/title\x3e',
+      '\x3cstyle\x3ebody{font-family:Courier New,monospace;font-size:12px;padding:20px;white-space:pre;background:#fff;color:#000}',
+      '.btn{display:block;margin:12px auto;padding:10px;background:#1565C0;color:#fff;border:none;border-radius:8px;cursor:pointer}',
+      '@media print{.btn{display:none}}\x3c/style\x3e\x3c/head\x3e',
+      '\x3cbody\x3e',d.ticket.replace(/</g,"&lt;"),'<br>',
+      '\x3cbutton class="btn" onclick="window.print()"\x3eImprimer\x3c/button\x3e',
+      '\x3c/body\x3e\x3c/html\x3e'].join('');
+    w.document.write(ht2);
+  }
+  if(d.msg && !d.ok) _toast("⚠️ "+d.msg,"#E65100",4000);
+}
+
+
+// ===== IMPRIMANTES =====
+let editingImp = null;
+const CATS_IMP = {{ cats|tojson }};
+
+// Afficher/masquer section catégories selon le type
+document.getElementById("im-type").addEventListener("change", function(){
+  document.getElementById("im-cats-section").style.display =
+    this.value === "cuisine" ? "block" : "none";
+});
+
+// Initialiser les checkboxes catégories
+function initCatsImprimante(){
+  const wrap = document.getElementById("im-cats-wrap");
+  if(!wrap) return;
+  wrap.innerHTML = CATS_IMP.map(c=>`
+    <label style="font-size:12px;cursor:pointer;background:#F5F5F5;padding:6px 12px;border-radius:14px;display:flex;align-items:center;gap:5px;border:1.5px solid #ddd">
+      <input type="checkbox" class="im-cat-cb" value="${c}"> ${c}
+    </label>`).join("");
+}
+initCatsImprimante();
+
+// Détecter les imprimantes Windows installées
+async function detecterImprimantes(){
+  const status = document.getElementById("win-printers-status");
+  const list   = document.getElementById("win-printers-list");
+  const sel    = document.getElementById("im-win-select");
+  const info   = document.getElementById("im-win-info");
+  status.textContent = "⏳ Détection en cours…";
+  list.innerHTML = "";
+  try {
+    const r = await fetch("/api/imprimantes/windows");
+    const d = await r.json();
+    if(!d.ok){
+      status.style.color="#C62828";
+      status.textContent = "❌ "+d.msg;
+      return;
+    }
+    if(!d.printers.length){
+      status.style.color="#F57F17";
+      status.textContent = "⚠️ Aucune imprimante trouvée sur cet ordinateur.";
+      return;
+    }
+    status.style.color="#2E7D32";
+    status.textContent = `✅ ${d.printers.length} imprimante(s) détectée(s) :`;
+    // Afficher les badges
+    list.innerHTML = d.printers.map(p=>`
+      <span style="background:${p===d.default?'#E8F5E9':'#F5F5F5'};color:${p===d.default?'#2E7D32':'#263238'};
+             border:1.5px solid ${p===d.default?'#2E7D32':'#ddd'};padding:6px 12px;border-radius:20px;
+             font-size:12px;font-weight:bold;cursor:pointer"
+            onclick="choisirImprimante('${p.replace(/'/g,"\\'")}')">
+        🖨️ ${p} ${p===d.default?'⭐':''}
+      </span>`).join("");
+    // Remplir le select
+    sel.innerHTML = '<option value="">-- Choisir une imprimante --</option>' +
+      d.printers.map(p=>`<option value="${p}" ${p===d.default?'selected':''}>${p}${p===d.default?' ⭐ (par défaut)':''}</option>`).join("");
+    if(d.default){ sel.value=d.default; info.textContent="⭐ Imprimante par défaut pré-sélectionnée"; }
+  } catch(e){
+    status.style.color="#C62828";
+    status.textContent = "❌ Erreur : "+e.message;
+  }
+}
+
+function choisirImprimante(nom){
+  document.getElementById("im-win-select").value = nom;
+  document.getElementById("im-win-info").textContent = "✅ Sélectionnée : "+nom;
+}
+
+// Soumettre le formulaire (ajouter ou modifier)
+async function soumettreImprimante(){
+  const msg    = document.getElementById("imp-msg");
+  const nom    = document.getElementById("im-nom").value.trim();
+  const impWin = document.getElementById("im-win-select").value.trim();
+  if(!nom){    msg.style.color="#C62828"; msg.textContent="❌ Le nom est obligatoire."; return; }
+  if(!impWin){ msg.style.color="#C62828"; msg.textContent="❌ Choisissez une imprimante dans la liste."; return; }
+
+  const cats = [...document.querySelectorAll(".im-cat-cb:checked")].map(c=>c.value);
+  const body = {
+    nom:            nom,
+    type:           document.getElementById("im-type").value,
+    imprimante_win: impWin,
+    actif:          document.getElementById("im-actif").checked,
+    cutter:         document.getElementById("im-cutter") ? document.getElementById("im-cutter").checked : true,
+    beep:           document.getElementById("im-beep")   ? document.getElementById("im-beep").checked   : false,
+    description:    document.getElementById("im-desc").value.trim(),
+    categories:     cats,
+  };
+  if(editingImp) body.id = editingImp;
+
+  msg.style.color="#546E7A"; msg.textContent="⏳ Enregistrement…";
+  const url = editingImp ? "/api/imprimante/modifier" : "/api/imprimante/ajouter";
+  try {
+    const r = await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const d = await r.json();
+    if(d.ok){
+      msg.style.color="#2E7D32";
+      msg.textContent = editingImp ? "✅ Imprimante modifiée !" : "✅ Imprimante ajoutée !";
+      annulerEditImprimante();
+      chargerImprimantes();
+    } else {
+      msg.style.color="#C62828"; msg.textContent="❌ "+(d.msg||"Erreur");
+    }
+  } catch(e){
+    msg.style.color="#C62828"; msg.textContent="❌ Erreur : "+e.message;
+  }
+}
+
+function annulerEditImprimante(){
+  editingImp = null;
+  ["im-nom","im-desc"].forEach(id=>document.getElementById(id).value="");
+  document.getElementById("im-win-select").value="";
+  document.getElementById("im-type").value="client";
+  document.getElementById("im-actif").checked=true;
+  if(document.getElementById("im-cutter")) document.getElementById("im-cutter").checked=true;
+  if(document.getElementById("im-beep"))   document.getElementById("im-beep").checked=false;
+  document.getElementById("im-cats-section").style.display="none";
+  document.querySelectorAll(".im-cat-cb").forEach(c=>c.checked=false);
+  document.getElementById("imp-form-title").textContent="➕ Configurer une imprimante";
+  document.getElementById("imp-submit-btn").textContent="➕ Enregistrer";
+  document.getElementById("imp-cancel-btn").style.display="none";
+  document.getElementById("imp-msg").textContent="";
+}
+
+function editerImprimante(imp){
+  editingImp = imp.id;
+  document.getElementById("im-nom").value   = imp.nom;
+  document.getElementById("im-type").value  = imp.type;
+  document.getElementById("im-actif").checked = imp.actif;
+  if(document.getElementById("im-cutter")) document.getElementById("im-cutter").checked = imp.cutter !== false;
+  if(document.getElementById("im-beep"))   document.getElementById("im-beep").checked   = imp.beep === true;
+  document.getElementById("im-desc").value  = imp.description||"";
+  // Sélectionner l'imprimante Windows
+  const sel = document.getElementById("im-win-select");
+  // Ajouter l'option si elle n'existe pas
+  if(![...sel.options].find(o=>o.value===imp.imprimante_win)){
+    sel.innerHTML += `<option value="${imp.imprimante_win}">${imp.imprimante_win}</option>`;
+  }
+  sel.value = imp.imprimante_win||"";
+  // Catégories
+  if(imp.type==="cuisine"){
+    document.getElementById("im-cats-section").style.display="block";
+    document.querySelectorAll(".im-cat-cb").forEach(cb=>{
+      cb.checked = (imp.categories||[]).includes(cb.value);
+    });
+  }
+  document.getElementById("imp-form-title").textContent="✏️ Modifier : "+imp.nom;
+  document.getElementById("imp-submit-btn").textContent="💾 Enregistrer";
+  document.getElementById("imp-cancel-btn").style.display="";
+  document.getElementById("imp-msg").textContent="";
+  document.getElementById("imp-form-title").scrollIntoView({behavior:"smooth"});
+}
+
+async function chargerImprimantes(){
+  try {
+    const r = await fetch("/api/imprimantes");
+    if(!r.ok){ document.getElementById("imp-list").innerHTML='<p style="color:#C62828">Erreur</p>'; return; }
+    const imps = await r.json();
+    const div  = document.getElementById("imp-list");
+    if(!imps||!imps.length){
+      div.innerHTML='<p style="color:#888;font-size:13px;padding:10px">Aucune imprimante configurée.</p>';
+      return;
+    }
+    div.innerHTML = imps.map(im=>`
+      <div style="border:1.5px solid #ddd;border-radius:10px;padding:14px;margin-bottom:10px;background:#FAFAFA">
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+          <b style="font-size:14px">${im.nom}</b>
+          <span style="background:${im.type==='client'?'#E8F5E9':'#FFF3E0'};color:${im.type==='client'?'#2E7D32':'#E65100'};padding:3px 10px;border-radius:10px;font-size:12px;font-weight:bold">
+            ${im.type==='client'?'🟢 CAISSE':'🟠 CUISINE'}
+          </span>
+          ${im.actif
+            ?'<span style="background:#E8F5E9;color:#2E7D32;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold">✅ Active</span>'
+            :'<span style="background:#FFEBEE;color:#C62828;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold">⛔ Inactive</span>'}
+        </div>
+        <div style="font-size:12px;color:#546E7A;margin-bottom:8px">
+          🖨️ <b>${im.imprimante_win||'Non configurée'}</b>
+          ${im.description?' — '+im.description:''}
+          ${im.categories&&im.categories.length?' | 📂 '+im.categories.join(', '):''}
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-blue"  style="padding:6px 12px;font-size:12px"
+            onclick="testerImprimante('${im.id}','${(im.imprimante_win||'').replace(/'/g,"\\'")}',this)">🔌 Tester</button>
+          <button class="btn btn-grey"  style="padding:6px 12px;font-size:12px"
+            onclick="editerImprimante(${JSON.stringify(im).replace(/"/g,'&quot;')})">✏️ Modifier</button>
+          <button class="btn btn-red"   style="padding:6px 12px;font-size:12px"
+            onclick="supprimerImprimante('${im.id}')">🗑 Supprimer</button>
+        </div>
+      </div>`).join("");
+  } catch(e){
+    document.getElementById("imp-list").innerHTML='<p style="color:#C62828">Erreur : '+e.message+'</p>';
+  }
+}
+
+async function testerImprimante(id, nomWin, btn){
+  const orig=btn.textContent; btn.textContent="⏳…"; btn.disabled=true;
+  try{
+    const r=await fetch("/api/imprimante/tester",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,imprimante_win:nomWin})});
+    const d=await r.json();
+    btn.textContent=orig; btn.disabled=false;
+    if(d.ok) _toast("✅ "+d.msg);
+    else     _toast("❌ "+d.msg,"#C62828",5000);
+  }catch(e){ btn.textContent=orig; btn.disabled=false; _toast("❌ Erreur : "+e.message,"#C62828",5000); }
+}
+
+async function supprimerImprimante(id){
+  if(!confirm("Supprimer cette imprimante ?"))return;
+  await fetch("/api/imprimante/supprimer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  chargerImprimantes();
+}
+
+// ===== TABLES GÉRANT =====
+async function chargerTablesGerant(){
+  const r      = await fetch("/api/tables");
+  const tables = await r.json();
+  const grid   = document.getElementById("gt-grid");
+  const vide   = document.getElementById("gt-vide");
+  const entries= Object.entries(tables);
+
+  if(!entries.length){
+    grid.innerHTML=""; vide.style.display="block"; return;
+  }
+  vide.style.display="none";
+
+  grid.innerHTML = entries.map(([num, t])=>{
+    const articles = t.articles||[];
+    const total    = articles.reduce((s,a)=>s+a.prix*a.qte, 0);
+    const nb       = articles.reduce((s,a)=>s+a.qte, 0);
+    const libre    = t.statut !== "occupee" || !articles.length;
+    const couleur  = libre ? "#E8F5E9" : "#FFF3E0";
+    const bordure  = libre ? "#2E7D32" : "#E65100";
+    const statut   = libre ? "🟢 Libre" : `🟠 Occupée — ${nb} art. — ${total.toFixed(2)} MAD`;
+
+    const artsList = articles.length ? `
+      <div style="max-height:120px;overflow-y:auto;margin:8px 0;border:1px solid #eee;border-radius:6px;padding:6px;background:#fff">
+        ${articles.map(a=>`
+          <div style="display:flex;justify-content:space-between;font-size:12px;padding:2px 0;border-bottom:1px solid #f0f0f0">
+            <span>${a.nom}</span>
+            <span style="color:#546E7A">x${a.qte} — <b>${(a.prix*a.qte).toFixed(2)} MAD</b></span>
+          </div>`).join("")}
+      </div>
+      <div style="text-align:right;font-weight:900;font-size:15px;color:#1A237E;margin-bottom:8px">
+        TOTAL : ${total.toFixed(2)} MAD
+      </div>` : '<div style="color:#888;font-size:12px;text-align:center;padding:10px">Table vide</div>';
+
+    return `
+      <div style="border:2px solid ${bordure};border-radius:10px;padding:12px;background:${couleur}">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+          <b style="font-size:15px">Table ${num}</b>
+          <span style="font-size:11px;color:#546E7A">${t.heure_ouverture||""}</span>
+        </div>
+        <div style="font-size:12px;font-weight:600;margin-bottom:8px;color:${libre?'#2E7D32':'#E65100'}">${statut}</div>
+        ${artsList}
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${!libre ? `
+          <button class="btn btn-green" style="flex:1;padding:7px;font-size:12px"
+            onclick="imprimerAdditionGerant('${num}')">
+            🖨️ Imprimer &amp; Encaisser
+          </button>` : ""}
+          <button class="btn btn-red" style="padding:7px 10px;font-size:12px"
+            onclick="viderTableGerant('${num}')">🗑 Vider</button>
+          <button class="btn btn-grey" style="padding:7px 10px;font-size:12px"
+            onclick="supprimerTableGerant('${num}')">✖ Supprimer</button>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+async function creerTableGerant(){
+  const nom = document.getElementById("gt-new-table").value.trim();
+  if(!nom){ _toast("⚠️ Entrez un nom de table","#E65100"); return; }
+  await fetch("/api/table/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tables:[nom]})});
+  document.getElementById("gt-new-table").value="";
+  chargerTablesGerant();
+}
+
+async function imprimerAdditionGerant(num){
+  if(!confirm(`Imprimer l'addition et vider la table ${num} ?`)) return;
+  const r = await fetch("/api/table/addition",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({table_num:num, mode_paiement:"especes", montant_especes:0, montant_tpe:0})
+  });
+  const d = await r.json();
+  if(d.ok){
+    _toast(`✅ Addition Table ${num} — ${d.total.toFixed(2)} MAD`);
+    chargerTablesGerant();
+  } else {
+    _toast("❌ "+(d.msg||"Erreur"),"#C62828");
+  }
+}
+
+async function viderTableGerant(num){
+  if(!confirm(`Vider la table ${num} sans encaisser ?`)) return;
+  await fetch("/api/table/vider",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({table_num:num})});
+  chargerTablesGerant();
+}
+
+async function supprimerTableGerant(num){
+  if(!confirm(`Supprimer définitivement la table ${num} ?`)) return;
+  const r  = await fetch("/api/tables");
+  const tb = await r.json();
+  delete tb[num];
+  await fetch("/api/table/config_complet",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tables:tb})});
+  chargerTablesGerant();
+}
+
+// ===== INIT AU CHARGEMENT =====
+chargerStats();
+// Si l'onglet imprimantes est actif au chargement, charger immédiatement
+if(document.getElementById("tab-imprimantes").classList.contains("active")){
+  chargerImprimantes();
+  detecterImprimantes();
+}
+</script>
+</body></html>

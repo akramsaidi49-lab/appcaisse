@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Super Admin</title>
+<link rel="manifest" href="/static/manifest.json">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#0D1117;min-height:100vh;padding:20px;color:#E6EDF3}
+.header{text-align:center;margin-bottom:20px}
+.header h1{color:#58A6FF;font-size:22px}
+.header p{color:#8B949E;font-size:13px;margin-top:4px}
+.status-card{border-radius:10px;padding:14px;margin-bottom:16px;text-align:center;max-width:560px;margin-left:auto;margin-right:auto}
+.card{background:#161B22;border-radius:10px;padding:20px;margin-bottom:14px;max-width:560px;margin-left:auto;margin-right:auto}
+.card h2{font-size:15px;color:#58A6FF;margin-bottom:14px;border-bottom:1px solid #21262D;padding-bottom:8px;display:flex;align-items:center;gap:8px}
+.form-row{display:flex;align-items:center;margin-bottom:11px;gap:12px}
+.form-row label{color:#8B949E;font-size:13px;width:190px;flex-shrink:0}
+.form-row input,.form-row select{flex:1;background:#0D1117;border:1.5px solid #30363D;color:#E6EDF3;padding:9px 12px;border-radius:7px;font-size:13px;outline:none}
+.form-row input:focus,.form-row select:focus{border-color:#58A6FF}
+.shortcuts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.shortcuts button{background:#21262D;color:#58A6FF;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px}
+.shortcuts button:hover{background:#30363D}
+.btn{padding:10px 20px;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:bold;color:white}
+.btn-save{background:#238636}.btn-blue{background:#1565C0}.btn-quit{background:#21262D;color:#8B949E}
+.tabs{display:flex;gap:2px;background:#21262D;padding:3px;border-radius:10px;margin-bottom:16px;max-width:560px;margin-left:auto;margin-right:auto;flex-wrap:wrap}
+.tabs button{flex:1;min-width:80px;padding:8px;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:bold;background:transparent;color:#8B949E}
+.tabs button.active{background:#161B22;color:#58A6FF}
+.tab{display:none;max-width:560px;margin:0 auto}
+.tab.active{display:block}
+/* Plans */
+.plans-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-bottom:14px}
+.plan-card{border:2px solid #30363D;border-radius:10px;padding:12px;text-align:center;cursor:pointer;transition:all .2s}
+.plan-card:hover{border-color:#58A6FF}
+.plan-card.selected{border-color:#FF8C00;background:#1a1200}
+.plan-card .plan-name{font-size:12px;font-weight:bold;color:#E6EDF3;margin-bottom:4px}
+.plan-card .plan-users{font-size:20px;font-weight:900;color:#FF8C00}
+.plan-card .plan-label{font-size:10px;color:#8B949E;margin-top:2px}
+/* Utilisateurs actuels */
+.user-badge{display:inline-flex;align-items:center;gap:6px;background:#21262D;border-radius:8px;padding:6px 10px;margin:3px;font-size:12px}
+.user-role-gerant{color:#FFA726}
+.user-role-vendeur{color:#69F0AE}
+.user-role-cuisine{color:#CE93D8}
+/* Indicateur utilisé / max */
+.usage-bar{background:#21262D;border-radius:20px;height:8px;margin:8px 0;overflow:hidden}
+.usage-fill{height:100%;border-radius:20px;transition:width .3s}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🔐 SUPER ADMINISTRATEUR</h1>
+  <p>Gestion Licence, Limites & Personnalisation</p>
+</div>
+
+<div class="status-card" style="background:{% if jours > 7 %}#1B4332{% elif jours <= 0 %}#7C2D12{% else %}#78350F{% endif %}">
+  <p style="color:#9CA3AF;font-size:11px;margin-bottom:4px">STATUT LICENCE — {{ licence.client or "Client" }}</p>
+  <p style="font-weight:bold;color:{% if jours > 7 %}#6EE7B7{% elif jours <= 0 %}#FCA5A5{% else %}#FDE68A{% endif %};font-size:15px">{{ msg }}</p>
+  <p style="color:#8B949E;font-size:12px;margin-top:6px">
+    👥 {{ nb_users }} / {{ licence.max_utilisateurs or '∞' }} utilisateurs utilisés
+  </p>
+</div>
+
+<div class="tabs">
+  <button class="active" onclick="showTab('licence',this)">📋 Licence</button>
+  <button onclick="showTab('limites',this)">👥 Limites</button>
+  <button onclick="showTab('branding',this)">🎨 Marque</button>
+  <button onclick="showTab('sauvegarde',this)">💾 Sauvegarde</button>
+  <button onclick="showTab('reset',this)">🗑️ Réinitialisation</button>
+</div>
+
+<!-- ===== LICENCE ===== -->
+<div class="tab active" id="tab-licence">
+  <div class="card">
+    <h2>⚙️ Abonnement client</h2>
+    <div class="form-row"><label>Nom du client / Société :</label><input id="l-client" value="{{ licence.client }}"></div>
+    <div class="form-row"><label>Date d'expiration :</label><input id="l-date" value="{{ licence.date_expiration }}" placeholder="AAAA-MM-JJ"></div>
+    <div class="form-row"><label>Note interne :</label><input id="l-note" value="{{ licence.note }}"></div>
+    <div class="form-row">
+      <label>Abonnement actif :</label>
+      <input type="checkbox" id="l-actif" {% if licence.actif %}checked{% endif %} style="width:18px;height:18px;cursor:pointer">
+    </div>
+    <p style="color:#6E7681;font-size:11px;margin-bottom:12px">Format date : AAAA-MM-JJ</p>
+    <div class="shortcuts">
+      <span style="color:#8B949E;font-size:12px;padding:6px">Raccourcis :</span>
+      <button onclick="raccourci(30)">1 mois</button>
+      <button onclick="raccourci(90)">3 mois</button>
+      <button onclick="raccourci(180)">6 mois</button>
+      <button onclick="raccourci(365)">1 an</button>
+      <button onclick="raccourci(36500)">Illimité</button>
+    </div>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-save" onclick="sauvegarderLicence()">💾 Enregistrer</button>
+      <a href="/logout"><button class="btn btn-quit" type="button">✖ Quitter</button></a>
+    </div>
+    <div id="l-msg" style="margin-top:8px;font-size:13px;font-weight:bold"></div>
+  </div>
+</div>
+
+<!-- ===== LIMITES UTILISATEURS ===== -->
+<div class="tab" id="tab-limites">
+
+  <!-- Plans prédéfinis -->
+  <div class="card">
+    <h2>📦 Plan d'abonnement</h2>
+    <p style="font-size:12px;color:#8B949E;margin-bottom:12px">Choisissez un plan ou saisissez manuellement le nombre maximum d'utilisateurs autorisés.</p>
+    <div class="plans-grid" id="plans-grid">
+      <div class="plan-card" onclick="choisirPlan(1,'Basique')">
+        <div class="plan-users">1</div>
+        <div class="plan-name">Basique</div>
+        <div class="plan-label">1 caisse</div>
+      </div>
+      <div class="plan-card" onclick="choisirPlan(3,'Standard')">
+        <div class="plan-users">3</div>
+        <div class="plan-name">Standard</div>
+        <div class="plan-label">3 utilisateurs</div>
+      </div>
+      <div class="plan-card" onclick="choisirPlan(5,'Pro')">
+        <div class="plan-users">5</div>
+        <div class="plan-name">Pro</div>
+        <div class="plan-label">5 utilisateurs</div>
+      </div>
+      <div class="plan-card" onclick="choisirPlan(10,'Business')">
+        <div class="plan-users">10</div>
+        <div class="plan-name">Business</div>
+        <div class="plan-label">10 utilisateurs</div>
+      </div>
+      <div class="plan-card" onclick="choisirPlan(0,'Illimité')">
+        <div class="plan-users">∞</div>
+        <div class="plan-name">Illimité</div>
+        <div class="plan-label">Sans limite</div>
+      </div>
+    </div>
+
+    <div class="form-row" style="margin-bottom:8px">
+      <label>Max utilisateurs :</label>
+      <input type="number" id="l-max-users" value="{{ licence.max_utilisateurs or 0 }}" min="0" placeholder="0 = illimité"
+             style="max-width:120px">
+      <span style="color:#8B949E;font-size:12px;flex:1">0 = illimité</span>
+    </div>
+    <div class="form-row" style="margin-bottom:8px">
+      <label>Plan actuel :</label>
+      <input id="l-plan" value="{{ licence.plan or 'Illimité' }}" placeholder="Ex: Standard, Pro…" style="max-width:200px">
+    </div>
+
+    <!-- Barre d'utilisation -->
+    <div style="background:#0D1117;border-radius:8px;padding:12px;margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#8B949E;margin-bottom:4px">
+        <span>Utilisation</span>
+        <span id="usage-text">{{ nb_users }} / {{ licence.max_utilisateurs or '∞' }}</span>
+      </div>
+      <div class="usage-bar">
+        <div class="usage-fill" id="usage-fill" style="width:{{ (nb_users / licence.max_utilisateurs * 100)|int if licence.max_utilisateurs else 0 }}%;background:{% if licence.max_utilisateurs and nb_users >= licence.max_utilisateurs %}#C62828{% elif licence.max_utilisateurs and nb_users >= licence.max_utilisateurs * 0.8 %}#F57F17{% else %}#2E7D32{% endif %}"></div>
+      </div>
+    </div>
+
+    <button class="btn btn-save" onclick="sauvegarderLimites()">💾 Enregistrer les limites</button>
+    <div id="lim-msg" style="margin-top:8px;font-size:13px;font-weight:bold"></div>
+  </div>
+
+  <!-- Utilisateurs actuels -->
+  <div class="card">
+    <h2>👥 Utilisateurs actuels</h2>
+    <div id="users-list">
+      {% for login, u in users.items() %}
+      <div class="user-badge">
+        <span class="user-role-{{ u.role }}">
+          {% if u.role=='gerant' %}⚙️{% elif u.role=='cuisine' %}🍳{% else %}👤{% endif %}
+        </span>
+        <span style="font-weight:bold">{{ login }}</span>
+        <span style="color:#8B949E">— {{ u.nom }}</span>
+        <span style="background:#21262D;padding:1px 6px;border-radius:8px;font-size:10px;color:#8B949E">{{ u.role.upper() }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <p style="margin-top:12px;font-size:12px;color:#8B949E">
+      Total : <b style="color:#E6EDF3">{{ nb_users }}</b> utilisateur(s) —
+      {% if licence.max_utilisateurs %}
+        Maximum autorisé : <b style="color:#FF8C00">{{ licence.max_utilisateurs }}</b>
+        {% if nb_users >= licence.max_utilisateurs %}
+          <span style="color:#C62828;font-weight:bold"> ⚠️ LIMITE ATTEINTE</span>
+        {% endif %}
+      {% else %}
+        <span style="color:#69F0AE">Illimité</span>
+      {% endif %}
+    </p>
+    <p style="margin-top:6px;font-size:11px;color:#546E7A">
+      💡 Quand la limite est atteinte, le gérant ne peut plus ajouter de nouveaux utilisateurs.
+    </p>
+  </div>
+</div>
+
+<!-- ===== BRANDING ===== -->
+<div class="tab" id="tab-branding">
+  <div class="card">
+    <h2>🎨 Personnalisation de l'application</h2>
+    <div class="form-row"><label>Nom de l'application :</label><input id="b-nom" value="{{ br.nom_app }}" oninput="majApercu()"></div>
+    <div class="form-row"><label>Slogan :</label><input id="b-slogan" value="{{ br.slogan }}" oninput="majApercu()"></div>
+    <div class="form-row"><label>Emoji / Icône :</label><input id="b-emoji" value="{{ br.emoji }}" oninput="majApercu()" style="max-width:80px"></div>
+    <div class="form-row"><label>Couleur en-tête :</label><input type="color" id="b-couleur" value="{{ br.couleur_en_tete }}" oninput="majApercu()" style="max-width:80px;height:40px;cursor:pointer"></div>
+    <div id="apercu" style="border-radius:8px;padding:14px;text-align:center;color:white;font-weight:bold;font-size:18px;margin:12px 0">{{ br.emoji }} {{ br.nom_app }}</div>
+    <p id="apercu-slogan" style="text-align:center;color:#90CAF9;font-size:12px;margin-bottom:14px">{{ br.slogan }}</p>
+    <button class="btn btn-save" onclick="sauvegarderBranding()">💾 Enregistrer</button>
+    <div id="b-msg" style="margin-top:8px;font-size:13px;font-weight:bold"></div>
+  </div>
+</div>
+
+<!-- ===== SAUVEGARDE ===== -->
+<div class="tab" id="tab-sauvegarde">
+  <div class="card">
+    <h2>💾 Sauvegarde des données</h2>
+    <p style="font-size:13px;color:#8B949E;margin-bottom:14px;line-height:1.6">
+      L'application sauvegarde automatiquement toutes vos données chaque
+      jour à 3h du matin, ainsi qu'au démarrage et à la fermeture du
+      serveur. Vous pouvez aussi créer une sauvegarde manuelle à tout
+      moment, ou restaurer une sauvegarde précédente en cas de problème.
+    </p>
+    <button class="btn btn-blue" onclick="creerSauvegardeManuelle()">📥 Créer une sauvegarde maintenant</button>
+    <div id="sauvegarde-creer-msg" style="margin-top:10px;font-size:13px;font-weight:bold"></div>
+  </div>
+
+  <div class="card">
+    <h2>🗂️ Sauvegardes disponibles</h2>
+    <div id="liste-sauvegardes" style="font-size:13px;color:#8B949E">Chargement…</div>
+  </div>
+</div>
+
+<!-- ===== RÉINITIALISATION ===== -->
+<div class="tab" id="tab-reset">
+  <div class="card" style="border:2px solid #7C2D12">
+    <h2 style="color:#FCA5A5">⚠️ Remise à zéro des compteurs</h2>
+    <p style="font-size:13px;color:#E6EDF3;margin-bottom:10px">
+      Cette action efface définitivement :
+    </p>
+    <ul style="font-size:13px;color:#8B949E;margin:0 0 12px 22px;line-height:1.7">
+      <li>📒 Le journal des ventes (toutes les ventes enregistrées)</li>
+      <li>💰 Les mouvements de caisse (remboursements clients)</li>
+      <li>🤝 Les soldes et l'historique de crédit de TOUS les clients (remis à 0)</li>
+    </ul>
+    <p style="font-size:13px;color:#FDE68A;margin-bottom:14px">
+      Le catalogue produits, le stock, les utilisateurs et la configuration
+      du ticket ne sont PAS affectés.
+    </p>
+
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px;background:#21262D;border-radius:8px;padding:8px 12px;flex:1;min-width:200px">
+        <input type="checkbox" id="reset-journal" checked> 📒 Journal des ventes
+      </label>
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px;background:#21262D;border-radius:8px;padding:8px 12px;flex:1;min-width:200px">
+        <input type="checkbox" id="reset-caisse" checked> 💰 Mouvements de caisse
+      </label>
+      <label style="font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px;background:#21262D;border-radius:8px;padding:8px 12px;flex:1;min-width:200px">
+        <input type="checkbox" id="reset-credits" checked> 🤝 Crédits clients
+      </label>
+    </div>
+
+    <div class="form-row">
+      <label>Code Super Admin (confirmation) :</label>
+      <input type="password" id="reset-code" placeholder="Saisir le code Super Admin">
+    </div>
+
+    <button class="btn btn-save" style="background:#C62828" onclick="reinitialiserCompteurs()">🗑️ Réinitialiser</button>
+    <div id="reset-msg" style="margin-top:8px;font-size:13px;font-weight:bold"></div>
+  </div>
+
+  <div class="card">
+    <h2>🔑 Mot de passe gérant</h2>
+    <p style="font-size:13px;color:#8B949E;margin-bottom:14px;line-height:1.6">
+      Génère un nouveau mot de passe temporaire à 4 chiffres pour le
+      compte gérant. Le gérant devra le changer dès sa prochaine
+      connexion — il choisira alors son propre mot de passe définitif.
+    </p>
+    <div class="form-row">
+      <label>Identifiant du compte :</label>
+      <input id="mdp-login-gerant" value="gerant">
+    </div>
+    <div class="form-row">
+      <label>Code Super Admin (confirmation) :</label>
+      <input type="password" id="mdp-gerant-code" placeholder="Saisir le code Super Admin">
+    </div>
+    <button class="btn btn-blue" onclick="genererMdpTemporaire()">🔄 Générer un nouveau mot de passe</button>
+    <div id="mdp-gerant-msg" style="margin-top:10px;font-size:13px;font-weight:bold"></div>
+  </div>
+
+  <div class="card" style="border:2px solid #C62828">
+    <h2 style="color:#FCA5A5">☢️ Remise à zéro TOTALE (vente de l'application)</h2>
+    <p style="font-size:13px;color:#E6EDF3;margin-bottom:10px">
+      Action à utiliser uniquement si vous revendez cette installation à
+      un NOUVEAU client. Cette action efface définitivement :
+    </p>
+    <ul style="font-size:13px;color:#8B949E;margin:0 0 12px 22px;line-height:1.7">
+      <li>📦 Tout le catalogue produits et le stock</li>
+      <li>📒 Tout le journal des ventes et les statistiques</li>
+      <li>🤝 Tous les clients, fournisseurs et leurs soldes</li>
+      <li>👥 Tous les comptes utilisateurs (sauf Super Admin) — recréés avec gerant/1234 et vendeur/0000</li>
+      <li>🎨 Le nom du commerce et le logo (remis à des valeurs neutres)</li>
+    </ul>
+    <p style="font-size:13px;color:#FCA5A5;margin-bottom:14px;font-weight:bold">
+      ⚠️ Une sauvegarde de sécurité sera créée automatiquement avant
+      l'effacement, mais cette action reste à utiliser avec une extrême
+      prudence.
+    </p>
+    <div class="form-row">
+      <label>Tapez « SUPPRIMER TOUT » :</label>
+      <input id="reset-total-confirmation" placeholder="SUPPRIMER TOUT">
+    </div>
+    <div class="form-row">
+      <label>Code Super Admin (confirmation) :</label>
+      <input type="password" id="reset-total-code" placeholder="Saisir le code Super Admin">
+    </div>
+    <button class="btn btn-save" style="background:#7F1D1D" onclick="reinitialiserTotalement()">☢️ Tout effacer définitivement</button>
+    <div id="reset-total-msg" style="margin-top:8px;font-size:13px;font-weight:bold"></div>
+  </div>
+</div>
+
+<script>
+function showTab(id, btn) {
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+  document.getElementById("tab-"+id).classList.add("active");
+  btn.classList.add("active");
+}
+
+function raccourci(jours) {
+  const d = new Date(); d.setDate(d.getDate()+jours);
+  document.getElementById("l-date").value = d.toISOString().split("T")[0];
+}
+
+async function sauvegarderLicence() {
+  const msg  = document.getElementById("l-msg");
+  const body = {
+    client:          document.getElementById("l-client").value,
+    date_expiration: document.getElementById("l-date").value,
+    note:            document.getElementById("l-note").value,
+    actif:           document.getElementById("l-actif").checked,
+    max_utilisateurs: parseInt(document.getElementById("l-max-users").value)||0,
+    plan:            document.getElementById("l-plan").value,
+  };
+  msg.style.color="#546E7A"; msg.textContent="⏳ Enregistrement…";
+  const r = await fetch("/api/licence/sauvegarder",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d = await r.json();
+  msg.style.color=d.ok?"#3FB950":"#F85149";
+  msg.textContent=d.ok?"✅ Licence sauvegardée !":"❌ Erreur";
+}
+
+function choisirPlan(nb, nom) {
+  document.getElementById("l-max-users").value = nb;
+  document.getElementById("l-plan").value       = nom;
+  document.querySelectorAll(".plan-card").forEach(c=>c.classList.remove("selected"));
+  event.currentTarget.classList.add("selected");
+  // Mettre à jour la barre
+  const max  = nb;
+  const used = {{ nb_users }};
+  const pct  = max > 0 ? Math.min(used/max*100,100) : 0;
+  document.getElementById("usage-fill").style.width = pct+"%";
+  document.getElementById("usage-text").textContent = used+" / "+(max||"∞");
+}
+
+async function sauvegarderLimites() {
+  const msg  = document.getElementById("lim-msg");
+  const body = {
+    client:           document.getElementById("l-client").value || "{{ licence.client }}",
+    date_expiration:  "{{ licence.date_expiration }}",
+    note:             "{{ licence.note }}",
+    actif:            {{ 'true' if licence.actif else 'false' }},
+    max_utilisateurs: parseInt(document.getElementById("l-max-users").value)||0,
+    plan:             document.getElementById("l-plan").value,
+  };
+  msg.style.color="#546E7A"; msg.textContent="⏳ Enregistrement…";
+  const r = await fetch("/api/licence/sauvegarder",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d = await r.json();
+  msg.style.color=d.ok?"#3FB950":"#F85149";
+  msg.textContent=d.ok?`✅ Limite mise à jour : ${body.max_utilisateurs||"∞"} utilisateur(s) max`:"❌ Erreur";
+}
+
+function majApercu() {
+  const nom    = document.getElementById("b-nom").value;
+  const slogan = document.getElementById("b-slogan").value;
+  const emoji  = document.getElementById("b-emoji").value;
+  const couleur= document.getElementById("b-couleur").value;
+  document.getElementById("apercu").textContent      = emoji+" "+nom;
+  document.getElementById("apercu").style.background = couleur;
+  document.getElementById("apercu-slogan").textContent = slogan;
+}
+majApercu();
+
+async function sauvegarderBranding() {
+  const msg = document.getElementById("b-msg");
+  const body={
+    nom_app:         document.getElementById("b-nom").value,
+    slogan:          document.getElementById("b-slogan").value,
+    emoji:           document.getElementById("b-emoji").value,
+    couleur_en_tete: document.getElementById("b-couleur").value,
+  };
+  const r=await fetch("/api/branding/sauvegarder",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d=await r.json();
+  msg.style.color=d.ok?"#3FB950":"#F85149";
+  msg.textContent=d.ok?"✅ Sauvegardé ! Redémarrez pour voir les changements.":"❌ Erreur";
+}
+
+// Surligner le plan actuel au chargement
+const maxActuel = {{ licence.max_utilisateurs or 0 }};
+document.querySelectorAll(".plan-card").forEach(c=>{
+  const nb = parseInt(c.querySelector(".plan-users").textContent)||0;
+  if(nb===maxActuel) c.classList.add("selected");
+});
+
+// ---- RÉINITIALISATION ----
+async function reinitialiserCompteurs(){
+  const msg = document.getElementById("reset-msg");
+  const journal  = document.getElementById("reset-journal").checked;
+  const caisse   = document.getElementById("reset-caisse").checked;
+  const credits  = document.getElementById("reset-credits").checked;
+  const code     = document.getElementById("reset-code").value.trim();
+
+  if(!journal && !caisse && !credits){
+    msg.style.color="#FDE68A"; msg.textContent="⚠️ Sélectionnez au moins une option à réinitialiser.";
+    return;
+  }
+  if(!code){
+    msg.style.color="#FDE68A"; msg.textContent="⚠️ Saisissez le code Super Admin.";
+    return;
+  }
+
+  const elements = [];
+  if(journal) elements.push("le journal des ventes");
+  if(caisse)  elements.push("les mouvements de caisse");
+  if(credits) elements.push("les crédits clients (soldes + historique)");
+  if(!confirm(`⚠️ Cette action est IRRÉVERSIBLE.\n\nVous allez effacer définitivement :\n— ${elements.join("\n— ")}\n\nContinuer ?`)) return;
+
+  msg.style.color="#8B949E"; msg.textContent="⏳ Réinitialisation en cours…";
+  const r = await fetch("/api/superadmin/reinitialiser",{
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({journal, caisse, credits, code})
+  });
+  const d = await r.json();
+  if(d.ok){
+    msg.style.color="#3FB950";
+    msg.textContent="✅ "+(d.msg||"Réinitialisation effectuée.");
+    document.getElementById("reset-code").value = "";
+  } else {
+    msg.style.color="#F85149";
+    msg.textContent="❌ "+(d.msg||"Erreur");
+  }
+}
+
+// ---- MOT DE PASSE GÉRANT ----
+async function genererMdpTemporaire(){
+  const msg   = document.getElementById("mdp-gerant-msg");
+  const login = document.getElementById("mdp-login-gerant").value.trim();
+  const code  = document.getElementById("mdp-gerant-code").value.trim();
+
+  if(!login){ msg.style.color="#FDE68A"; msg.textContent="⚠️ Indiquez l'identifiant du compte gérant."; return; }
+  if(!code){ msg.style.color="#FDE68A"; msg.textContent="⚠️ Saisissez le code Super Admin."; return; }
+  if(!confirm(`Générer un nouveau mot de passe temporaire pour « ${login} » ?\n\nL'ancien mot de passe ne fonctionnera plus.`)) return;
+
+  msg.style.color="#8B949E"; msg.textContent="⏳ Génération en cours…";
+  try{
+    const r = await fetch("/api/superadmin/gerant/mot_de_passe_temporaire", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({login, code})
+    });
+    const d = await r.json();
+    if(d.ok){
+      msg.style.color="#3FB950";
+      msg.textContent="✅ "+d.msg;
+      document.getElementById("mdp-gerant-code").value = "";
+    } else {
+      msg.style.color="#F85149"; msg.textContent="❌ "+(d.msg||"Erreur");
+    }
+  } catch(e){
+    msg.style.color="#F85149"; msg.textContent="❌ Erreur de connexion au serveur.";
+  }
+}
+
+// ---- RÉINITIALISATION TOTALE (VENTE) ----
+async function reinitialiserTotalement(){
+  const msg = document.getElementById("reset-total-msg");
+  const confirmation = document.getElementById("reset-total-confirmation").value.trim();
+  const code = document.getElementById("reset-total-code").value.trim();
+
+  if(confirmation !== "SUPPRIMER TOUT"){
+    msg.style.color="#FDE68A"; msg.textContent="⚠️ Tapez exactement « SUPPRIMER TOUT » pour confirmer.";
+    return;
+  }
+  if(!code){ msg.style.color="#FDE68A"; msg.textContent="⚠️ Saisissez le code Super Admin."; return; }
+  if(!confirm("⚠️⚠️⚠️ DERNIÈRE CONFIRMATION ⚠️⚠️⚠️\n\nTOUTES les données vont être effacées définitivement (catalogue, ventes, clients, utilisateurs...).\n\nCette action est destinée à préparer la revente de l'application.\n\nÊtes-vous absolument certain de vouloir continuer ?")) return;
+
+  msg.style.color="#8B949E"; msg.textContent="⏳ Effacement en cours…";
+  try{
+    const r = await fetch("/api/superadmin/reinitialiser_totale", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({confirmation, code})
+    });
+    const d = await r.json();
+    if(d.ok){
+      msg.style.color="#3FB950"; msg.textContent="✅ "+d.msg;
+      document.getElementById("reset-total-confirmation").value = "";
+      document.getElementById("reset-total-code").value = "";
+    } else {
+      msg.style.color="#F85149"; msg.textContent="❌ "+(d.msg||"Erreur");
+    }
+  } catch(e){
+    msg.style.color="#F85149"; msg.textContent="❌ Erreur de connexion au serveur.";
+  }
+}
+
+// ---- SAUVEGARDE / RESTAURATION ----
+async function chargerListeSauvegardes(){
+  const conteneur = document.getElementById("liste-sauvegardes");
+  try{
+    const r = await fetch("/api/superadmin/sauvegardes/liste");
+    const d = await r.json();
+    if(!d.ok || !d.sauvegardes || d.sauvegardes.length === 0){
+      conteneur.innerHTML = "<p style='color:#6E7681'>Aucune sauvegarde disponible pour le moment.</p>";
+      return;
+    }
+    conteneur.innerHTML = d.sauvegardes.map(s => `
+      <div style="display:flex;align-items:center;justify-content:space-between;background:#21262D;border-radius:8px;padding:10px 12px;margin-bottom:8px;gap:10px">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12.5px;color:#E6EDF3;word-break:break-all">${_nomLisible(s.nom)}</div>
+          <div style="font-size:11px;color:#6E7681;margin-top:2px">${s.taille_ko} Ko</div>
+        </div>
+        <button class="shortcuts button" style="background:#1565C0;color:white;border:none;padding:7px 12px;border-radius:6px;cursor:pointer;font-size:12px;flex-shrink:0" onclick="restaurerSauvegarde('${s.nom}')">↩️ Restaurer</button>
+      </div>
+    `).join("");
+  } catch(e){
+    conteneur.innerHTML = "<p style='color:#F85149'>Erreur de chargement de la liste.</p>";
+  }
+}
+
+function _nomLisible(nom){
+  // Transforme "sauvegarde_2026-06-17_03h00m00_auto.json" en quelque chose de plus lisible
+  const m = nom.match(/sauvegarde_(\d{4}-\d{2}-\d{2})_(\d{2})h(\d{2})m\d+_(.+)\.json/);
+  if(!m) return nom;
+  const [, date, h, min, raison] = m;
+  const raisons = {
+    "auto": "🌙 Sauvegarde automatique quotidienne",
+    "demarrage_serveur": "▶️ Démarrage du serveur",
+    "fermeture_serveur": "⏹️ Fermeture du serveur",
+    "manuelle": "✋ Sauvegarde manuelle",
+    "avant_restauration": "↩️ Avant une restauration",
+    "avant_reinit_partielle": "🗑️ Avant une réinitialisation",
+    "avant_remise_a_zero_totale": "☢️ Avant une remise à zéro totale",
+  };
+  return `${date} à ${h}h${min} — ${raisons[raison] || raison}`;
+}
+
+async function creerSauvegardeManuelle(){
+  const msg = document.getElementById("sauvegarde-creer-msg");
+  msg.style.color="#8B949E"; msg.textContent="⏳ Création en cours…";
+  try{
+    const r = await fetch("/api/superadmin/sauvegardes/creer", {method:"POST"});
+    const d = await r.json();
+    if(d.ok){
+      msg.style.color="#3FB950"; msg.textContent="✅ "+d.msg;
+      chargerListeSauvegardes();
+    } else {
+      msg.style.color="#F85149"; msg.textContent="❌ "+(d.msg||"Erreur");
+    }
+  } catch(e){
+    msg.style.color="#F85149"; msg.textContent="❌ Erreur de connexion au serveur.";
+  }
+}
+
+async function restaurerSauvegarde(nom){
+  const code = prompt(`Pour restaurer cette sauvegarde, saisissez le code Super Admin.\n\n⚠️ L'état actuel des données sera remplacé (une sauvegarde de sécurité sera créée automatiquement avant).`);
+  if(!code) return;
+  if(!confirm(`⚠️ Confirmer la restauration de :\n${_nomLisible(nom)}\n\nTout ce qui a été fait depuis cette sauvegarde sera perdu (sauf si vous restaurez à nouveau ensuite).`)) return;
+
+  try{
+    const r = await fetch("/api/superadmin/sauvegardes/restaurer", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({nom, code})
+    });
+    const d = await r.json();
+    alert(d.ok ? "✅ "+d.msg : "❌ "+(d.msg||"Erreur"));
+    if(d.ok) chargerListeSauvegardes();
+  } catch(e){
+    alert("❌ Erreur de connexion au serveur.");
+  }
+}
+
+chargerListeSauvegardes();
+</script>
+</body></html>

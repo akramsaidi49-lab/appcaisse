@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>{{ br.nom_app }} — Livreur</title>
+<style>
+:root{--bg:#F0F4F8;--hd:{{ br.couleur_en_tete }};--orange:#FF8C00;--green:#2E7D32;--red:#C62828;--blue:#1565C0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);min-height:100dvh;display:flex;flex-direction:column}
+
+/* ===== HEADER ===== */
+.hd{background:var(--hd);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:8px;flex-shrink:0;min-height:50px}
+.hd-logo{font-size:15px;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-badge{background:var(--orange);padding:3px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap}
+.hd-btn{background:rgba(255,255,255,.18);border:none;color:#fff;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:12px;white-space:nowrap}
+
+/* ===== TABS ===== */
+.tabs{display:flex;background:#263238;flex-shrink:0}
+.tabs button{flex:1;background:none;border:none;color:#90A4AE;padding:12px 4px;font-size:12px;font-weight:700;cursor:pointer;border-bottom:3px solid transparent}
+.tabs button.active{color:#fff;border-bottom-color:var(--orange)}
+
+.content{flex:1;overflow-y:auto;padding:10px;-webkit-overflow-scrolling:touch}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* ===== CARDS ===== */
+.card{background:#fff;border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.card h3{font-size:14px;color:#1A237E;margin-bottom:8px}
+.card p.hint{font-size:11px;color:#888;margin-bottom:8px;line-height:1.4}
+
+/* ===== KPI ===== */
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+.kpi{border-radius:10px;padding:10px;color:#fff;text-align:center}
+.kpi p{font-size:11px;opacity:.9;margin-bottom:2px}
+.kpi h2{font-size:18px;font-weight:800}
+
+/* ===== STOCK CAMIONNETTE ===== */
+.stock-item{display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:10px;background:#F5F7FA;margin-bottom:6px;cursor:pointer;transition:transform .1s}
+.stock-item:active{transform:scale(.98);background:#E3F2FD}
+.stock-item .si-nom{font-weight:700;font-size:13px;color:#1A237E}
+.stock-item .si-meta{font-size:11px;color:#666}
+.stock-item .si-qte{font-size:16px;font-weight:800;color:var(--green);text-align:right}
+.stock-item .si-qte small{display:block;font-size:10px;font-weight:400;color:#888}
+.stock-vide{text-align:center;padding:30px;color:#aaa;font-size:13px}
+
+/* ===== VENDRE MODAL ===== */
+.sell-modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:350;align-items:flex-end;justify-content:center}
+.sell-modal-bg.show{display:flex}
+.sell-box{background:#fff;border-radius:18px 18px 0 0;padding:16px;width:100%;max-width:440px;max-height:90vh;overflow-y:auto}
+.sell-box h3{text-align:center;color:#1A237E;font-size:16px;margin-bottom:4px}
+.sell-box .sell-prix{text-align:center;font-size:13px;color:#546E7A;margin-bottom:12px}
+.sell-display{background:#F0F4F8;border-radius:10px;text-align:center;font-size:32px;font-weight:800;color:#1A237E;padding:12px;margin-bottom:10px}
+.sell-np{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.sell-np button{padding:14px 0;border:none;border-radius:10px;font-size:18px;font-weight:700;cursor:pointer;background:var(--orange);color:#fff}
+.sell-np button.del{background:#E65100}
+.sell-np button:active{opacity:.8}
+.sell-total{background:#212121;color:#69F0AE;font-size:22px;font-weight:900;text-align:center;padding:12px;border-radius:10px;margin-bottom:10px}
+
+.pay-modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.pay-mode-btn{padding:12px 6px;border:2px solid #ddd;border-radius:10px;background:#F5F5F5;cursor:pointer;text-align:center;font-size:13px;font-weight:700}
+.pay-mode-btn.selected{border-color:#1A237E;background:#E8EAF6;color:#1A237E}
+.sell-input{width:100%;padding:12px;border:1.5px solid #ddd;border-radius:8px;font-size:14px;outline:none;margin-bottom:8px}
+
+.sell-actions{display:flex;gap:8px}
+.sell-ok{flex:2;background:var(--green);color:#fff;border:none;border-radius:10px;padding:14px;font-size:15px;font-weight:800;cursor:pointer}
+.sell-cancel{flex:1;background:var(--red);color:#fff;border:none;border-radius:10px;padding:14px;font-size:14px;font-weight:700;cursor:pointer}
+
+/* ===== JOURNAL ===== */
+.journal-item{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee;font-size:12px}
+.journal-item .ji-left{flex:1}
+.journal-item .ji-nom{font-weight:700;color:#333}
+.journal-item .ji-meta{color:#888;font-size:11px}
+.journal-item .ji-mont{font-weight:800;color:var(--green);text-align:right}
+
+/* ===== BLUETOOTH / BOUTONS ===== */
+.bt-status{display:flex;align-items:center;gap:8px;padding:10px;border-radius:10px;background:#F5F7FA;margin-bottom:8px;font-size:12px}
+.bt-status .dot{width:10px;height:10px;border-radius:50%;background:#ccc}
+.bt-status .dot.on{background:var(--green)}
+.btn{border:none;border-radius:10px;padding:11px 14px;font-size:13px;font-weight:700;cursor:pointer;color:#fff;width:100%;margin-bottom:6px}
+.btn-blue{background:var(--blue)}
+.btn-green{background:var(--green)}
+.btn-grey{background:#90A4AE}
+
+/* ===== TOAST ===== */
+.toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:8px;z-index:999;font-size:13px;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.3);color:#fff;max-width:90%;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- En-tête -->
+<div class="hd">
+  <div class="hd-logo">🛵 {{ br.nom_app }}</div>
+  <div class="hd-badge">{{ user.nom[:14] }}</div>
+  <button class="hd-btn" onclick="location.href='/logout'">🔓</button>
+</div>
+
+<!-- Onglets -->
+<div class="tabs">
+  <button class="active" onclick="showTab('stock',this)">🚐 Camionnette</button>
+  <button onclick="showTab('tournee',this)">🧾 Tournée</button>
+  <button onclick="showTab('commande',this)">📝 Bon de commande</button>
+  <button onclick="showTab('gps',this)">📍 GPS</button>
+  <button onclick="showTab('imprimante',this)">🖨️ Imprimante</button>
+</div>
+
+<div class="content">
+
+  <!-- ===== STOCK CAMIONNETTE ===== -->
+  <div class="tab-content active" id="tab-stock">
+    <div class="kpis">
+      <div class="kpi" style="background:#1A237E"><p>Montant à remettre au gérant</p><h2 id="kr-solde-du">0.00 MAD</h2></div>
+    </div>
+    <div class="card">
+      <h3>🚐 Stock de ma camionnette</h3>
+      <p class="hint">Cliquez sur un produit pour enregistrer une vente. Le
+        stock affiché est ce qu'il vous reste à vendre. Ces ventes servent
+        à votre SUIVI personnel (ce qui reste à encaisser) — le chiffre
+        d'affaires a déjà été comptabilisé par le gérant au chargement de
+        la camionnette.</p>
+      <div id="stock-list"></div>
+    </div>
+  </div>
+
+  <!-- ===== TOURNÉE (journal personnel) ===== -->
+  <div class="tab-content" id="tab-tournee">
+    <div class="kpis">
+      <div class="kpi" style="background:var(--green)"><p>Encaissé aujourd'hui</p><h2 id="kt-total">0.00 MAD</h2></div>
+      <div class="kpi" style="background:var(--blue)"><p>Nb ventes</p><h2 id="kt-nb">0</h2></div>
+    </div>
+    <div class="kpis">
+      <div class="kpi" style="background:#2E7D32"><p>Espèces</p><h2 id="kt-especes">0.00 MAD</h2></div>
+      <div class="kpi" style="background:#1565C0"><p>TPE</p><h2 id="kt-tpe">0.00 MAD</h2></div>
+    </div>
+    <div class="kpis">
+      <div class="kpi" style="background:#546E7A"><p>Chèques</p><h2 id="kt-cheque">0.00 MAD</h2></div>
+      <div class="kpi" style="background:#E65100"><p>Crédit clients</p><h2 id="kt-credit">0.00 MAD</h2></div>
+    </div>
+    <div class="card">
+      <h3>🧾 Ventes enregistrées aujourd'hui</h3>
+      <p class="hint">Stock restant à vendre : <b id="kt-stock-vente">0.00 MAD</b></p>
+      <div id="journal-list"></div>
+    </div>
+  </div>
+
+  <!-- ===== BON DE COMMANDE ===== -->
+  <div class="tab-content" id="tab-commande">
+    <div class="card">
+      <h3>👤 Client</h3>
+      <p class="hint">Recherchez un client existant ou créez-en un nouveau.</p>
+      <input id="bc-client-search" class="sell-input" placeholder="Rechercher un client par nom…" oninput="_rechercheClientBC(this.value)">
+      <div id="bc-client-resultats" style="background:#F5F5F5;border-radius:8px;max-height:160px;overflow-y:auto;display:none;margin-bottom:8px"></div>
+      <div id="bc-client-selectionne" style="display:none;background:#E8F5E9;border-radius:8px;padding:10px;margin-bottom:8px">
+        <div style="font-weight:bold;color:#2E7D32" id="bc-client-nom"></div>
+        <div style="font-size:12px;color:#546E7A" id="bc-client-tel"></div>
+        <button onclick="_deselectionnerClientBC()" style="margin-top:6px;background:#C62828;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer">✖ Changer de client</button>
+      </div>
+
+      <div id="bc-nouveau-client" style="display:none">
+        <input id="bc-nouveau-nom" class="sell-input" placeholder="Nom du nouveau client">
+        <input id="bc-nouveau-tel" class="sell-input" placeholder="Téléphone (optionnel)">
+        <button class="btn btn-green" onclick="creerClientBC()">➕ Créer ce client</button>
+      </div>
+      <button class="btn btn-grey" id="bc-toggle-nouveau" onclick="toggleNouveauClientBC()">➕ Nouveau client</button>
+    </div>
+
+    <div class="card">
+      <h3>🛒 Produits</h3>
+      <p class="hint">Recherchez parmi tous les produits du magasin et
+        ajoutez-les au bon de commande.</p>
+      <input id="bc-produit-search" class="sell-input" placeholder="Rechercher un produit…" list="bc-produits-list" oninput="">
+      <datalist id="bc-produits-list">
+        {% for c,pl in catalogue.items() %}{% for p in pl %}<option value="{{ p.nom }}" data-prix="{{ p.prix }}">{% endfor %}{% endfor %}
+      </datalist>
+      <button class="btn btn-blue" onclick="ajouterProduitBC()">➕ Ajouter au bon</button>
+
+      <table style="width:100%;margin-top:10px;font-size:12px;border-collapse:collapse">
+        <thead><tr style="text-align:left;color:#546E7A">
+          <th style="padding:4px">Produit</th><th style="padding:4px">Qté</th><th style="padding:4px">Prix</th><th style="padding:4px">Sous-total</th><th></th>
+        </tr></thead>
+        <tbody id="bc-panier-body"></tbody>
+      </table>
+      <div style="text-align:right;font-weight:800;font-size:16px;color:#1A237E;margin-top:8px" id="bc-total">Total : 0.00 MAD</div>
+
+      <textarea id="bc-note" class="sell-input" placeholder="Note (optionnel)" style="margin-top:8px;min-height:50px"></textarea>
+      <button class="btn btn-green" onclick="genererBonCommande()">✅ Générer le bon de commande</button>
+    </div>
+
+    <div class="card">
+      <h3>📋 Mes bons de commande</h3>
+      <div id="bc-liste"></div>
+    </div>
+  </div>
+
+  <!-- ===== GPS ===== -->
+  <div class="tab-content" id="tab-gps">
+    <div class="card">
+      <h3>📍 Position GPS</h3>
+      <div class="bt-status">
+        <span class="dot" id="gps-dot"></span>
+        <span id="gps-statut">Position non partagée</span>
+      </div>
+      <button class="btn btn-blue" onclick="activerGPS()">📍 Activer le partage de position</button>
+      <p class="hint">Votre position est envoyée toutes les 60 secondes au
+        gérant pendant que cette page reste ouverte (autorisez la
+        géolocalisation dans votre navigateur).</p>
+    </div>
+  </div>
+
+  <!-- ===== IMPRIMANTE BLUETOOTH ===== -->
+  <div class="tab-content" id="tab-imprimante">
+    <div class="card">
+      <h3>🖨️ Imprimante Bluetooth</h3>
+      <p class="hint">Appairez l'imprimante thermique Bluetooth de votre
+        téléphone pour imprimer les tickets de vente directement depuis
+        cette page (compatible Chrome Android).</p>
+      <div class="bt-status">
+        <span class="dot" id="bt-dot"></span>
+        <span id="bt-statut">Aucune imprimante connectée</span>
+      </div>
+      <button class="btn btn-blue" onclick="connecterBluetooth()">🔗 Connecter une imprimante Bluetooth</button>
+      <button class="btn btn-grey" onclick="testerImpression()">🖨️ Imprimer un ticket de test</button>
+      <p class="hint" id="bt-compat-msg" style="display:none;color:#C62828">
+        ⚠️ Cette fonctionnalité nécessite Chrome sur Android (Web Bluetooth).
+        Elle n'est pas disponible sur iPhone/Safari — utilisez une
+        imprimante Wi-Fi/réseau classique si besoin.
+      </p>
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal vente -->
+<div class="sell-modal-bg" id="sell-modal">
+  <div class="sell-box">
+    <h3 id="sell-nom">Produit</h3>
+    <p class="sell-prix" id="sell-info"></p>
+
+    <div class="sell-display" id="sell-display">1</div>
+    <div class="sell-np">
+      {% for n in ['7','8','9','4','5','6','1','2','3'] %}
+      <button onclick="sellPave('{{ n }}')">{{ n }}</button>
+      {% endfor %}
+      <button class="del" onclick="sellPave('⌫')">⌫</button>
+      <button onclick="sellPave('0')">0</button>
+      <button onclick="sellPave(',')">,</button>
+    </div>
+
+    <div class="sell-total" id="sell-total">0.00 MAD</div>
+
+    <p style="font-size:12px;color:#666;margin-bottom:6px;font-weight:700">Mode de paiement :</p>
+    <div class="pay-modes">
+      <button class="pay-mode-btn selected" data-mode="especes" onclick="choisirModePaiement(this)">💵 Espèces</button>
+      <button class="pay-mode-btn" data-mode="tpe" onclick="choisirModePaiement(this)">💳 TPE / Carte</button>
+      <button class="pay-mode-btn" data-mode="cheque" onclick="choisirModePaiement(this)">📄 Chèque</button>
+      <button class="pay-mode-btn" data-mode="credit" onclick="choisirModePaiement(this)">🤝 Crédit</button>
+    </div>
+    <input type="text" id="sell-client" class="sell-input" placeholder="Nom du client (crédit)" style="display:none">
+
+    <div class="sell-actions">
+      <button class="sell-cancel" onclick="fermerSellModal()">✖ Annuler</button>
+      <button class="sell-ok" onclick="validerVente()">✅ Valider la vente</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-zone"></div>
+
+<script>
+const STOCK_PRIX = {}; // nom -> {prix, qte}
+let _sellProduit = null;
+let _sellQte = "1";
+let _sellMode = "especes";
+let _btDevice = null, _btCharacteristic = null;
+
+function toast(msg, color="#2E7D32", duration=2500){
+  const t=document.createElement("div");
+  t.className="toast"; t.textContent=msg; t.style.background=color;
+  document.getElementById("toast-zone").appendChild(t);
+  setTimeout(()=>t.remove(),duration);
+}
+
+function showTab(id, btn){
+  document.querySelectorAll(".tab-content").forEach(t=>t.classList.remove("active"));
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+  document.getElementById("tab-"+id).classList.add("active");
+  btn.classList.add("active");
+  if(id==="stock") chargerStock();
+  if(id==="tournee") chargerTournee();
+  if(id==="commande") chargerBonsCommande();
+}
+
+// ===== STOCK CAMIONNETTE =====
+async function chargerStock(){
+  const r = await fetch("/api/livreurs/stock/{{ user.login }}");
+  const d = await r.json();
+  const list = document.getElementById("stock-list");
+  const stock = d.stock || [];
+  document.getElementById("kr-solde-du").textContent = (d.solde_du||0).toFixed(2)+" MAD";
+  if(!stock.length){
+    list.innerHTML = '<div class="stock-vide">🚐 Camionnette vide<br>Le gérant n\'a pas encore chargé de produits.</div>';
+    return;
+  }
+  Object.keys(STOCK_PRIX).forEach(k=>delete STOCK_PRIX[k]);
+  stock.forEach(s=>STOCK_PRIX[s.nom]=s);
+  list.innerHTML = stock.map(s=>`
+    <div class="stock-item" onclick="ouvrirSellModal('${s.nom.replace(/'/g,"\\\\'")}')">
+      <div>
+        <div class="si-nom">${s.nom}</div>
+        <div class="si-meta">Prix de vente : ${s.prix.toFixed(2)} MAD</div>
+      </div>
+      <div class="si-qte">${s.qte}<small>à vendre</small></div>
+    </div>`).join("");
+}
+
+// ===== VENTE (suivi personnel) =====
+function ouvrirSellModal(nom){
+  const item = STOCK_PRIX[nom];
+  if(!item) return;
+  _sellProduit = item;
+  _sellQte = "1";
+  _sellMode = "especes";
+  document.getElementById("sell-nom").textContent = nom;
+  document.getElementById("sell-info").textContent = `Prix de vente : ${item.prix.toFixed(2)} MAD/u — Disponible : ${item.qte}`;
+  document.getElementById("sell-display").textContent = "1";
+  document.querySelectorAll(".pay-mode-btn").forEach(b=>b.classList.remove("selected"));
+  document.querySelector('.pay-mode-btn[data-mode="especes"]').classList.add("selected");
+  document.getElementById("sell-client").style.display = "none";
+  document.getElementById("sell-client").value = "";
+  majSellTotal();
+  document.getElementById("sell-modal").classList.add("show");
+}
+
+function fermerSellModal(){
+  document.getElementById("sell-modal").classList.remove("show");
+  _sellProduit = null;
+}
+
+function sellPave(t){
+  if(t==="⌫"){ _sellQte = _sellQte.slice(0,-1); }
+  else if(t===","){ if(!_sellQte.includes(",")) _sellQte = (_sellQte||"0")+","; }
+  else { if(_sellQte.length<6) _sellQte += t; }
+  document.getElementById("sell-display").textContent = _sellQte || "1";
+  majSellTotal();
+}
+
+function _sellQteValeur(){
+  const n = parseFloat((_sellQte||"1").replace(",","."));
+  return (!isNaN(n) && n>0) ? n : 1;
+}
+
+function majSellTotal(){
+  if(!_sellProduit) return;
+  const qte = _sellQteValeur();
+  const total = qte * _sellProduit.prix;
+  document.getElementById("sell-total").textContent = total.toFixed(2)+" MAD";
+}
+
+function choisirModePaiement(btn){
+  document.querySelectorAll(".pay-mode-btn").forEach(b=>b.classList.remove("selected"));
+  btn.classList.add("selected");
+  _sellMode = btn.dataset.mode;
+  document.getElementById("sell-client").style.display = _sellMode==="credit" ? "block" : "none";
+}
+
+async function validerVente(){
+  if(!_sellProduit) return;
+  const qte = _sellQteValeur();
+  if(qte > _sellProduit.qte){
+    toast(`⚠️ Stock insuffisant (${_sellProduit.qte} restant)`, "#E65100");
+    return;
+  }
+  const clientNom = document.getElementById("sell-client").value.trim();
+  if(_sellMode === "credit" && !clientNom){
+    toast("⚠️ Indiquez le nom du client pour une vente à crédit", "#E65100");
+    return;
+  }
+
+  const body = {
+    produit: document.getElementById("sell-nom").textContent,
+    qte: qte,
+    mode_paiement: _sellMode,
+    client_nom: clientNom,
+  };
+  const r = await fetch("/api/livreur/vente",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d = await r.json();
+  if(d.ok){
+    toast(`✅ Vente enregistrée : ${d.vente.total.toFixed(2)} MAD`);
+    fermerSellModal();
+    chargerStock();
+    // Impression automatique si imprimante Bluetooth connectée
+    if(_btCharacteristic) imprimerTicketVente(d.vente);
+  } else {
+    toast("❌ "+(d.msg||"Erreur"), "#C62828");
+  }
+}
+
+// ===== TOURNÉE (journal personnel + récap) =====
+async function chargerTournee(){
+  const r = await fetch("/api/livreur/recap");
+  const d = await r.json();
+  document.getElementById("kt-total").textContent = d.total_jour.toFixed(2)+" MAD";
+  document.getElementById("kt-nb").textContent = d.nb_ventes_jour;
+  document.getElementById("kt-especes").textContent = d.repartition_jour.especes.toFixed(2)+" MAD";
+  document.getElementById("kt-tpe").textContent = d.repartition_jour.tpe.toFixed(2)+" MAD";
+  document.getElementById("kt-cheque").textContent = d.repartition_jour.cheque.toFixed(2)+" MAD";
+  document.getElementById("kt-credit").textContent = d.repartition_jour.credit.toFixed(2)+" MAD";
+  document.getElementById("kt-stock-vente").textContent = d.valeur_stock_restant.toFixed(2)+" MAD";
+
+  const rj = await fetch("/api/livreur/tournee");
+  const dj = await rj.json();
+  const today = new Date().toISOString().split("T")[0];
+  const ventesJour = (dj.ventes||[]).filter(v=>v.date===today);
+  const list = document.getElementById("journal-list");
+  if(!ventesJour.length){
+    list.innerHTML = '<div class="stock-vide">Aucune vente enregistrée aujourd\'hui</div>';
+    return;
+  }
+  const icones = {especes:"💵",tpe:"💳",cheque:"📄",credit:"🤝"};
+  list.innerHTML = ventesJour.map(v=>`
+    <div class="journal-item">
+      <div class="ji-left">
+        <div class="ji-nom">${icones[v.mode_paiement]||""} ${v.produit} x${v.qte}</div>
+        <div class="ji-meta">${v.heure}${v.client_nom ? ' — '+v.client_nom : ''}</div>
+      </div>
+      <div class="ji-mont">${v.total.toFixed(2)} MAD</div>
+    </div>`).join("");
+}
+
+// ===== BON DE COMMANDE =====
+const CATALOGUE_PRIX = {}; // nom -> prix (tout le catalogue magasin)
+{% for c,pl in catalogue.items() %}
+{% for p in pl %}
+CATALOGUE_PRIX[{{ p.nom|tojson }}] = {{ p.prix }};
+{% endfor %}
+{% endfor %}
+
+let _bcClientSelectionne = null; // {id, nom, telephone}
+let _bcPanier = []; // [{nom, prix, qte}]
+
+// ---- Sélection client ----
+async function _rechercheClientBC(q){
+  const zone = document.getElementById("bc-client-resultats");
+  if(!q || q.length < 2){ zone.style.display="none"; zone.innerHTML=""; return; }
+  const r = await fetch("/api/clients");
+  const clients = await r.json();
+  const matches = clients.filter(c=>c.nom.toLowerCase().includes(q.toLowerCase()));
+  if(!matches.length){
+    zone.style.display="block";
+    zone.innerHTML = '<div style="padding:10px;color:#888;font-size:12px">Aucun client trouvé</div>';
+    return;
+  }
+  zone.style.display="block";
+  zone.innerHTML = matches.map(c=>`
+    <div style="padding:8px 10px;border-bottom:1px solid #eee;cursor:pointer" onclick='_selectionnerClientBC(${JSON.stringify(c).replace(/'/g,"&apos;")})'>
+      <div style="font-weight:bold;font-size:13px">${c.nom}</div>
+      <div style="font-size:11px;color:#888">${c.telephone||""}</div>
+    </div>`).join("");
+}
+
+function _selectionnerClientBC(c){
+  _bcClientSelectionne = c;
+  document.getElementById("bc-client-search").value = "";
+  document.getElementById("bc-client-resultats").style.display = "none";
+  document.getElementById("bc-client-resultats").innerHTML = "";
+  document.getElementById("bc-client-selectionne").style.display = "block";
+  document.getElementById("bc-client-nom").textContent = c.nom;
+  document.getElementById("bc-client-tel").textContent = c.telephone || "";
+  document.getElementById("bc-nouveau-client").style.display = "none";
+}
+
+function _deselectionnerClientBC(){
+  _bcClientSelectionne = null;
+  document.getElementById("bc-client-selectionne").style.display = "none";
+}
+
+function toggleNouveauClientBC(){
+  const div = document.getElementById("bc-nouveau-client");
+  div.style.display = div.style.display==="none" ? "block" : "none";
+}
+
+async function creerClientBC(){
+  const nom = document.getElementById("bc-nouveau-nom").value.trim();
+  const tel = document.getElementById("bc-nouveau-tel").value.trim();
+  if(!nom){ toast("⚠️ Indiquez le nom du client", "#E65100"); return; }
+  const r = await fetch("/api/clients/ajouter",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({nom, telephone:tel})});
+  const d = await r.json();
+  if(d.ok){
+    _selectionnerClientBC(d.client);
+    document.getElementById("bc-nouveau-nom").value = "";
+    document.getElementById("bc-nouveau-tel").value = "";
+    toast("✅ Client créé");
+  } else {
+    toast("❌ "+(d.msg||"Erreur"), "#C62828");
+  }
+}
+
+// ---- Panier (tout le catalogue) ----
+function ajouterProduitBC(){
+  const input = document.getElementById("bc-produit-search");
+  const nom = input.value.trim();
+  if(!nom || !(nom in CATALOGUE_PRIX)){
+    toast("⚠️ Choisissez un produit dans la liste", "#E65100");
+    return;
+  }
+  const existant = _bcPanier.find(p=>p.nom===nom);
+  if(existant){
+    existant.qte += 1;
+  } else {
+    _bcPanier.push({nom, prix: CATALOGUE_PRIX[nom], qte: 1});
+  }
+  input.value = "";
+  _afficherPanierBC();
+}
+
+function _majQteBC(idx, valeur){
+  const v = parseFloat((valeur||"0").replace(",","."));
+  if(!isNaN(v) && v>0) _bcPanier[idx].qte = v;
+  _afficherPanierBC();
+}
+
+function _supprimerLigneBC(idx){
+  _bcPanier.splice(idx,1);
+  _afficherPanierBC();
+}
+
+function _afficherPanierBC(){
+  const tbody = document.getElementById("bc-panier-body");
+  if(!_bcPanier.length){
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:10px;color:#888">Panier vide</td></tr>';
+    document.getElementById("bc-total").textContent = "Total : 0.00 MAD";
+    return;
+  }
+  tbody.innerHTML = _bcPanier.map((p,i)=>`
+    <tr>
+      <td style="padding:4px">${p.nom}</td>
+      <td style="padding:4px"><input type="number" step="0.01" value="${p.qte}" style="width:55px;padding:4px;border:1.5px solid #ddd;border-radius:5px" oninput="_majQteBC(${i},this.value)"></td>
+      <td style="padding:4px">${p.prix.toFixed(2)}</td>
+      <td style="padding:4px;font-weight:bold">${(p.prix*p.qte).toFixed(2)}</td>
+      <td style="padding:4px"><button onclick="_supprimerLigneBC(${i})" style="background:#C62828;color:#fff;border:none;border-radius:5px;padding:3px 7px;font-size:11px;cursor:pointer">✖</button></td>
+    </tr>`).join("");
+  const total = _bcPanier.reduce((s,p)=>s+p.prix*p.qte,0);
+  document.getElementById("bc-total").textContent = "Total : "+total.toFixed(2)+" MAD";
+}
+
+// ---- Générer le bon de commande ----
+async function genererBonCommande(){
+  if(!_bcPanier.length){
+    toast("⚠️ Ajoutez au moins un produit", "#E65100");
+    return;
+  }
+  if(!_bcClientSelectionne){
+    toast("⚠️ Sélectionnez ou créez un client", "#E65100");
+    return;
+  }
+  const body = {
+    panier: _bcPanier,
+    client_id: _bcClientSelectionne.id,
+    client_nom: _bcClientSelectionne.nom,
+    note: document.getElementById("bc-note").value.trim(),
+  };
+  const r = await fetch("/api/livreur/bon_commande",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d = await r.json();
+  if(d.ok){
+    toast(`✅ Bon de commande créé — ${d.bon.total.toFixed(2)} MAD`);
+    _bcPanier = [];
+    _afficherPanierBC();
+    document.getElementById("bc-note").value = "";
+    _deselectionnerClientBC();
+    chargerBonsCommande();
+    imprimerBonCommande(d.bon);
+  } else {
+    toast("❌ "+(d.msg||"Erreur"), "#C62828");
+  }
+}
+
+// ---- Liste des bons + changement de statut ----
+async function chargerBonsCommande(){
+  const r = await fetch("/api/livreur/bons_commande");
+  const d = await r.json();
+  const list = document.getElementById("bc-liste");
+  const bons = d.bons || [];
+  if(!bons.length){
+    list.innerHTML = '<div class="stock-vide">Aucun bon de commande créé</div>';
+    return;
+  }
+  list.innerHTML = bons.map(b=>{
+    const detail = b.articles.map(a=>`${a.nom} x${a.qte}`).join(", ");
+    const statutLabel = b.statut==="livre" ? "✅ Livré" : "⏳ En attente";
+    const statutColor = b.statut==="livre" ? "#2E7D32" : "#E65100";
+    const autreStatut = b.statut==="livre" ? "en_attente" : "livre";
+    const autreLabel  = b.statut==="livre" ? "⏳ Marquer en attente" : "✅ Marquer comme livré";
+    return `
+    <div class="journal-item" style="display:block">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="ji-nom">${b.client_nom}</div>
+          <div class="ji-meta">${b.date} ${b.heure} — ${detail}</div>
+          ${b.note ? `<div class="ji-meta" style="font-style:italic">📝 ${b.note}</div>` : ""}
+        </div>
+        <div style="text-align:right">
+          <div class="ji-mont">${b.total.toFixed(2)} MAD</div>
+          <div style="font-size:11px;font-weight:bold;color:${statutColor}">${statutLabel}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <button class="btn btn-blue" style="margin:0;font-size:11px;padding:6px" onclick="imprimerBonCommande(${JSON.stringify(b).replace(/'/g,"&apos;")})">🖨️ Imprimer</button>
+        <button class="btn btn-grey" style="margin:0;font-size:11px;padding:6px" onclick="changerStatutBon('${b.id}','${autreStatut}')">${autreLabel}</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function changerStatutBon(id, statut){
+  const r = await fetch("/api/livreurs/bon_commande/statut",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id, statut})});
+  const d = await r.json();
+  if(d.ok){
+    toast("✅ Statut mis à jour");
+    chargerBonsCommande();
+  } else {
+    toast("❌ "+(d.msg||"Erreur"), "#C62828");
+  }
+}
+
+function imprimerBonCommande(bon){
+  const lignes = bon.articles.map(a=>`${a.nom.padEnd(28).slice(0,28)} ${String(a.qte).padStart(4)} x ${a.prix.toFixed(2).padStart(7)} = ${a.sous_total.toFixed(2).padStart(8)} MAD`).join("\n");
+  const texte =
+`{{ br.nom_app }}
+================================
+BON DE COMMANDE
+Client : ${bon.client_nom}
+${bon.client_tel ? "Tél : "+bon.client_tel : ""}
+Livreur : ${bon.livreur_nom}
+Date : ${bon.date} ${bon.heure}
+--------------------------------
+${lignes}
+--------------------------------
+TOTAL : ${bon.total.toFixed(2)} MAD
+${bon.note ? "Note : "+bon.note : ""}
+================================
+`;
+  if(_btCharacteristic){
+    _envoyerBluetooth(texte);
+  } else {
+    // Pas d'imprimante Bluetooth connectée : afficher le bon dans une
+    // fenêtre imprimable (impression navigateur classique)
+    const w = window.open("","_blank");
+    w.document.write(`<pre style="font-family:monospace;font-size:13px;white-space:pre-wrap">${texte}</pre>`);
+    w.document.close();
+    w.print();
+  }
+}
+
+// ===== GPS =====
+let _gpsInterval = null;
+function activerGPS(){
+  if(!navigator.geolocation){
+    toast("❌ Géolocalisation non disponible sur cet appareil", "#C62828");
+    return;
+  }
+  const envoyer = () => {
+    navigator.geolocation.getCurrentPosition(async (pos)=>{
+      const {latitude, longitude} = pos.coords;
+      await fetch("/api/livreur/position",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lat:latitude,lng:longitude})});
+      document.getElementById("gps-dot").className = "dot on";
+      document.getElementById("gps-statut").textContent = `Position partagée — dernière mise à jour ${new Date().toLocaleTimeString("fr-FR")}`;
+    }, (err)=>{
+      document.getElementById("gps-dot").className = "dot off";
+      document.getElementById("gps-statut").textContent = "Erreur : "+err.message;
+    }, {enableHighAccuracy:true, maximumAge:30000, timeout:15000});
+  };
+  envoyer();
+  if(_gpsInterval) clearInterval(_gpsInterval);
+  _gpsInterval = setInterval(envoyer, 60000);
+  toast("📍 Partage de position activé");
+}
+
+// ===== BLUETOOTH (impression) =====
+// UUID standard pour imprimantes thermiques ESC/POS (Serial Port Profile via BLE)
+const PRINTER_SERVICE_UUID = "000018f0-0000-1000-8000-00805f9b34fb";
+const PRINTER_CHAR_UUID    = "00002af1-0000-1000-8000-00805f9b34fb";
+
+async function connecterBluetooth(){
+  if(!navigator.bluetooth){
+    document.getElementById("bt-compat-msg").style.display = "block";
+    toast("❌ Web Bluetooth non disponible sur cet appareil/navigateur", "#C62828");
+    return;
+  }
+  try{
+    _btDevice = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: [PRINTER_SERVICE_UUID]
+    });
+    const server = await _btDevice.gatt.connect();
+    try{
+      const service = await server.getPrimaryService(PRINTER_SERVICE_UUID);
+      _btCharacteristic = await service.getCharacteristic(PRINTER_CHAR_UUID);
+    }catch(e){
+      // Certaines imprimantes utilisent d'autres UUID propriétaires — on
+      // tente de prendre le premier service/characteristic disponible.
+      const services = await server.getPrimaryServices();
+      for(const s of services){
+        const chars = await s.getCharacteristics();
+        const writable = chars.find(c=>c.properties.write || c.properties.writeWithoutResponse);
+        if(writable){ _btCharacteristic = writable; break; }
+      }
+    }
+    if(_btCharacteristic){
+      document.getElementById("bt-dot").className = "dot on";
+      document.getElementById("bt-statut").textContent = "Connecté : "+(_btDevice.name||"Imprimante");
+      toast("✅ Imprimante Bluetooth connectée");
+    } else {
+      toast("⚠️ Connecté mais aucun canal d'impression trouvé", "#E65100");
+    }
+  }catch(e){
+    toast("❌ Connexion annulée ou échouée", "#C62828");
+  }
+}
+
+async function _envoyerBluetooth(texte){
+  if(!_btCharacteristic){
+    toast("⚠️ Aucune imprimante connectée", "#E65100");
+    return false;
+  }
+  const encoder = new TextEncoder();
+  // ESC/POS : init + texte + saut de ligne + coupe partielle
+  const data = new Uint8Array([
+    0x1B,0x40, // initialiser
+    ...encoder.encode(texte),
+    0x0A,0x0A,0x0A,
+    0x1D,0x56,0x00 // feed + cut (si supporté)
+  ]);
+  // Envoyer par paquets de 100 octets (limitation BLE courante)
+  for(let i=0;i<data.length;i+=100){
+    const chunk = data.slice(i,i+100);
+    if(_btCharacteristic.properties.writeWithoutResponse){
+      await _btCharacteristic.writeValueWithoutResponse(chunk);
+    } else {
+      await _btCharacteristic.writeValue(chunk);
+    }
+  }
+  return true;
+}
+
+async function testerImpression(){
+  const texte = `{{ br.nom_app }}\n--------------------------------\nTICKET DE TEST\nLivreur : {{ user.nom }}\nDate : ${new Date().toLocaleString("fr-FR")}\n--------------------------------\nImpression Bluetooth OK !\n`;
+  const ok = await _envoyerBluetooth(texte);
+  if(ok) toast("✅ Ticket de test envoyé");
+}
+
+async function imprimerTicketVente(vente){
+  const icones = {especes:"Especes",tpe:"TPE/Carte",cheque:"Cheque",credit:"Credit"};
+  const texte =
+`{{ br.nom_app }}
+--------------------------------
+TICKET DE VENTE - TOURNEE
+Livreur : {{ user.nom }}
+Date : ${vente.date} ${vente.heure}
+--------------------------------
+${vente.produit}
+  ${vente.qte} x ${vente.prix.toFixed(2)} MAD
+--------------------------------
+TOTAL : ${vente.total.toFixed(2)} MAD
+Paiement : ${icones[vente.mode_paiement]||vente.mode_paiement}
+${vente.client_nom ? "Client : "+vente.client_nom : ""}
+--------------------------------
+Merci !
+`;
+  await _envoyerBluetooth(texte);
+}
+
+// Chargement initial
+chargerStock();
+</script>
+</body>
+</html>

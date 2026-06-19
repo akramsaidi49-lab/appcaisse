@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ br.nom_app }} — Clients</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:#ECEFF1;min-height:100vh}
+.hd{background:{{ br.couleur_en_tete }};color:white;padding:10px 16px;display:flex;align-items:center;gap:8px}
+.hd-logo{font-weight:bold;font-size:15px;flex:1}
+.hd-btn{background:rgba(255,255,255,.15);color:white;border:none;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;text-decoration:none}
+.wrap{padding:14px;max-width:760px;margin:0 auto}
+.card{background:white;border-radius:10px;padding:14px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.card h3{font-size:14px;color:#1A237E;margin-bottom:10px}
+.form-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.form-row input{flex:1;min-width:140px;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none}
+.form-row input:focus{border-color:#1A237E}
+.btn{padding:9px 16px;border:none;border-radius:7px;cursor:pointer;font-size:13px;font-weight:bold;color:white}
+.btn-green{background:#2E7D32}.btn-blue{background:#1565C0}.btn-red{background:#C62828}.btn-grey{background:#546E7A}.btn-orange{background:#E65100}
+.btn:active{opacity:.85}
+#search{width:100%;padding:10px;border:1.5px solid #ddd;border-radius:8px;font-size:14px;margin-bottom:12px;outline:none}
+#search:focus{border-color:#1A237E}
+.client-card{background:white;border-radius:10px;padding:12px;margin-bottom:8px;box-shadow:0 1px 4px rgba(0,0,0,.06);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.client-info{flex:1;min-width:140px}
+.client-nom{font-weight:bold;font-size:14px;color:#1A237E}
+.client-tel{font-size:12px;color:#888}
+.client-solde{font-weight:bold;font-size:14px}
+.solde-zero{color:#2E7D32}
+.solde-du{color:#C62828}
+.solde-avoir{color:#1565C0}
+.client-actions{display:flex;gap:6px;flex-wrap:wrap}
+.btn-sm{padding:6px 10px;font-size:11px;border-radius:6px}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;align-items:center;justify-content:center}
+.modal-bg.show{display:flex}
+.modal-box{background:white;border-radius:12px;padding:18px;max-width:380px;width:92%;max-height:85vh;overflow-y:auto}
+.modal-box h3{color:#1A237E;margin-bottom:12px;font-size:15px}
+.histo-item{display:flex;justify-content:space-between;padding:6px 8px;border-bottom:1px solid #eee;font-size:12px}
+.histo-credit{color:#C62828}
+.histo-paiement{color:#2E7D32}
+.histo-annulation{color:#888}
+.empty{text-align:center;color:#999;padding:24px;font-size:13px}
+</style>
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="theme-color" content="#1A237E">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="icon" href="/static/icon-192.png">
+</head>
+<body>
+
+<div class="hd">
+  <div class="hd-logo">🤝 {{ br.nom_app }} — Clients</div>
+  <a class="hd-btn" href="/caisse">🏪 Caisse</a>
+  {% if user.role=='gerant' %}<a class="hd-btn" href="/gerant">⚙️ Admin</a>{% endif %}
+</div>
+
+<div class="wrap">
+
+  <!-- Ajouter un client -->
+  <div class="card">
+    <h3>➕ Ajouter un client fidèle</h3>
+    <div class="form-row">
+      <input id="new-nom" placeholder="Nom du client">
+      <input id="new-tel" placeholder="Téléphone (optionnel)">
+    </div>
+    <div class="form-row">
+      <input id="new-note" placeholder="Note (optionnel)">
+      <button class="btn btn-green" onclick="ajouterClient()">➕ Ajouter</button>
+    </div>
+  </div>
+
+  <!-- Liste / recherche -->
+  <input id="search" placeholder="🔍 Rechercher un client par nom ou téléphone…" oninput="filtrerClients()">
+
+  <div id="clients-liste"></div>
+
+</div>
+
+<!-- Modal détail / paiement -->
+<div class="modal-bg" id="modal-client">
+  <div class="modal-box">
+    <h3 id="mc-titre">Client</h3>
+
+    <div style="margin-bottom:12px">
+      <div id="mc-solde-label" style="font-size:12px;color:#888">Solde dû actuel</div>
+      <div id="mc-solde" style="font-size:24px;font-weight:bold;color:#C62828">0.00 MAD</div>
+    </div>
+
+    <div id="mc-paiement-zone" style="margin-bottom:12px">
+      <label style="font-size:12px;color:#546E7A;display:block;margin-bottom:4px">Enregistrer un remboursement</label>
+      <div class="form-row" style="margin-bottom:6px">
+        <input id="mc-montant" type="number" step="0.01" placeholder="Montant remboursé (MAD)">
+        <button class="btn btn-green" onclick="enregistrerPaiement()">✅ Encaisser</button>
+      </div>
+    </div>
+
+    <div style="margin-bottom:8px">
+      <label style="font-size:12px;color:#546E7A;display:block;margin-bottom:4px">Modifier les infos</label>
+      <div class="form-row" style="margin-bottom:6px">
+        <input id="mc-nom" placeholder="Nom">
+        <input id="mc-tel" placeholder="Téléphone">
+      </div>
+      <div class="form-row">
+        <input id="mc-note" placeholder="Note">
+        <button class="btn btn-blue" onclick="enregistrerModifClient()">💾 Enregistrer</button>
+      </div>
+    </div>
+
+    <h3 style="margin-top:14px">📜 Historique</h3>
+    <div id="mc-historique"></div>
+
+    <div style="display:flex;gap:8px;margin-top:14px">
+      {% if user.role=='gerant' %}
+      <button class="btn btn-red" style="flex:1" onclick="supprimerClient()">🗑 Supprimer</button>
+      {% endif %}
+      <button class="btn btn-grey" style="flex:1" onclick="fermerModalClient()">✖ Fermer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let _clients = [];
+let _clientActif = null;
+
+async function chargerClients(){
+  const r = await fetch("/api/clients");
+  _clients = await r.json();
+  afficherClients(_clients);
+}
+
+function afficherClients(liste){
+  const cont = document.getElementById("clients-liste");
+  if(!liste.length){
+    cont.innerHTML = '<div class="empty">Aucun client trouvé.</div>';
+    return;
+  }
+  // Trier : ceux qui doivent de l'argent en premier
+  const triee = [...liste].sort((a,b) => (b.solde_du||0) - (a.solde_du||0));
+  cont.innerHTML = triee.map(c => `
+    <div class="client-card">
+      <div class="client-info">
+        <div class="client-nom">${c.nom}</div>
+        <div class="client-tel">${c.telephone || "—"}${c.note ? " · "+c.note : ""}</div>
+      </div>
+      <div class="client-solde ${c.solde_du>0?'solde-du':(c.solde_du<0?'solde-avoir':'solde-zero')}">
+        ${c.solde_du>0 ? `Doit ${c.solde_du.toFixed(2)} MAD` : (c.solde_du<0 ? `Avoir de ${(-c.solde_du).toFixed(2)} MAD` : "✅ À jour")}
+      </div>
+      <div class="client-actions">
+        <button class="btn btn-blue btn-sm" onclick='ouvrirClient(${JSON.stringify(c).replace(/'/g,"&apos;")})'>👁 Détails</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function filtrerClients(){
+  const q = document.getElementById("search").value.trim().toLowerCase();
+  if(!q){ afficherClients(_clients); return; }
+  afficherClients(_clients.filter(c =>
+    c.nom.toLowerCase().includes(q) || (c.telephone||"").includes(q)
+  ));
+}
+
+async function ajouterClient(){
+  const nom = document.getElementById("new-nom").value.trim();
+  const tel = document.getElementById("new-tel").value.trim();
+  const note = document.getElementById("new-note").value.trim();
+  if(!nom){ alert("Le nom est obligatoire"); return; }
+  const r = await fetch("/api/clients/ajouter", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({nom, telephone:tel, note})
+  });
+  const d = await r.json();
+  if(d.ok){
+    document.getElementById("new-nom").value = "";
+    document.getElementById("new-tel").value = "";
+    document.getElementById("new-note").value = "";
+    chargerClients();
+  } else {
+    alert(d.msg || "Erreur");
+  }
+}
+
+function ouvrirClient(c){
+  _clientActif = c;
+  document.getElementById("mc-titre").textContent = "👤 " + c.nom;
+  const solde = c.solde_du || 0;
+  const lblEl = document.getElementById("mc-solde-label");
+  const valEl = document.getElementById("mc-solde");
+  if(solde > 0){
+    lblEl.textContent = "Solde dû actuel";
+    valEl.textContent = solde.toFixed(2) + " MAD";
+    valEl.style.color = "#C62828";
+  } else if(solde < 0){
+    lblEl.textContent = "Avoir en sa faveur (déduit au prochain achat)";
+    valEl.textContent = (-solde).toFixed(2) + " MAD";
+    valEl.style.color = "#1565C0";
+  } else {
+    lblEl.textContent = "Solde";
+    valEl.textContent = "0.00 MAD — ✅ À jour";
+    valEl.style.color = "#2E7D32";
+  }
+  document.getElementById("mc-montant").value = "";
+  document.getElementById("mc-nom").value = c.nom;
+  document.getElementById("mc-tel").value = c.telephone || "";
+  document.getElementById("mc-note").value = c.note || "";
+
+  const histo = (c.historique || []).slice().reverse();
+  const hCont = document.getElementById("mc-historique");
+  if(!histo.length){
+    hCont.innerHTML = '<div class="empty">Aucun historique</div>';
+  } else {
+    const icones = {"credit":"🤝 Achat à crédit","paiement":"✅ Remboursement","annulation":"↩️ Annulation vente"};
+    hCont.innerHTML = histo.map(h => `
+      <div class="histo-item histo-${h.type}">
+        <span>${icones[h.type]||h.type} — ${h.date} ${h.heure}</span>
+        <span style="font-weight:bold">${h.type==='paiement'?'-':'+'}${h.montant.toFixed(2)} MAD</span>
+      </div>
+    `).join("");
+  }
+
+  document.getElementById("modal-client").classList.add("show");
+}
+
+function fermerModalClient(){
+  document.getElementById("modal-client").classList.remove("show");
+  _clientActif = null;
+}
+
+function toast(msg, color="#1A237E"){
+  const t = document.createElement("div");
+  t.textContent = msg;
+  t.style.cssText = `position:fixed;top:60px;right:16px;background:${color};color:#fff;padding:10px 18px;border-radius:8px;z-index:9999;font-size:13px;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.3)`;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 3000);
+}
+
+async function enregistrerPaiement(){
+  if(!_clientActif) return;
+  const montant = parseFloat(document.getElementById("mc-montant").value) || 0;
+  if(montant <= 0){ alert("Montant invalide"); return; }
+  const r = await fetch("/api/clients/paiement", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({id:_clientActif.id, montant})
+  });
+  const d = await r.json();
+  if(d.ok){
+    fermerModalClient();
+    chargerClients();
+
+    const nbImp = d.nb_imprimantes || 0;
+    if(nbImp > 0){
+      const impression = d.impression || [];
+      const ok = impression.filter(i=>i.ok);
+      const fail = impression.filter(i=>!i.ok);
+      if(ok.length > 0){
+        toast(`✅ Ticket de remboursement imprimé (${ok.map(i=>i.imprimante).join(', ')})`,"#2E7D32");
+        if(d.ticket) _afficherTicketPage(d.ticket, "🧾 Reçu de remboursement", false);
+      } else {
+        toast("❌ Impression échouée — ticket affiché","#C62828");
+        if(d.ticket) _afficherTicketPage(d.ticket, "🧾 Reçu de remboursement", true);
+      }
+    } else if(d.ticket){
+      _afficherTicketPage(d.ticket, "🧾 Reçu de remboursement", true);
+    }
+  } else {
+    alert(d.msg || "Erreur");
+  }
+}
+
+// ===== AFFICHAGE / IMPRESSION DU TICKET =====
+function _afficherTicketPage(ticket, titre="🧾 Ticket", show=true){
+  const existing = document.getElementById("ticket-print-overlay");
+  if(existing) existing.remove();
+  if(!show) return;  // Impression silencieuse — pas de popup
+
+  const div = document.createElement("div");
+  div.id = "ticket-print-overlay";
+  div.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+  div.innerHTML = `
+    <div style="background:#fff;border-radius:14px;padding:0;max-width:400px;width:100%;max-height:90vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,.5)">
+      <div style="background:#1A237E;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-radius:14px 14px 0 0;flex-shrink:0">
+        <span style="font-weight:700;font-size:15px">${titre}</span>
+        <button onclick="document.getElementById('ticket-print-overlay').remove()" style="background:#C62828;color:#fff;border:none;border-radius:7px;padding:5px 12px;cursor:pointer;font-size:13px;font-weight:700">✖ Fermer</button>
+      </div>
+      <div style="overflow-y:auto;flex:1;padding:14px;background:#212121">
+        <pre id="ticket-text-overlay" style="font-family:'Courier New',monospace;font-size:12px;color:#E0E0E0;white-space:pre;margin:0;line-height:1.5">${ticket.replace(/</g,"&lt;")}</pre>
+      </div>
+      <div style="padding:10px;background:#ECEFF1;display:flex;gap:8px;flex-shrink:0">
+        <button onclick="_imprimerOverlay()" style="flex:2;padding:12px;background:#1565C0;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700">🖨️ Imprimer</button>
+        <button onclick="document.getElementById('ticket-print-overlay').remove()" style="flex:1;padding:12px;background:#546E7A;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700">✖</button>
+      </div>
+    </div>`;
+  document.body.appendChild(div);
+}
+
+function _imprimerOverlay(){
+  const el = document.getElementById("ticket-text-overlay");
+  if(!el) return;
+  const contenu = el.innerText || el.textContent;
+  const iframe = document.createElement("iframe");
+  iframe.style.cssText = "position:fixed;top:-9999px;left:-9999px;width:400px;height:600px;border:none";
+  document.body.appendChild(iframe);
+  const doc = iframe.contentDocument || iframe.contentWindow.document;
+  doc.write('<!DOCTYPE html>\x3chtml\x3e\x3chead\x3e\x3cmeta charset="UTF-8"\x3e'
+    +'<style>body{font-family:Courier New,monospace;font-size:12px;padding:10px;white-space:pre;margin:0;line-height:1.4}'
+    +'@page{margin:5mm}\x3c/style\x3e\x3c/head\x3e'
+    +'\x3cbody\x3e'+contenu.replace(/</g,"&lt;")+'\x3c/body\x3e\x3c/html\x3e');
+  doc.close();
+  setTimeout(()=>{
+    try{ iframe.contentWindow.print(); } catch(e){ window.print(); }
+    setTimeout(()=>{ if(iframe.parentNode) iframe.parentNode.removeChild(iframe); }, 2000);
+  }, 300);
+}
+
+async function enregistrerModifClient(){
+  if(!_clientActif) return;
+  const nom = document.getElementById("mc-nom").value.trim();
+  const tel = document.getElementById("mc-tel").value.trim();
+  const note = document.getElementById("mc-note").value.trim();
+  if(!nom){ alert("Le nom est obligatoire"); return; }
+  const r = await fetch("/api/clients/modifier", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({id:_clientActif.id, nom, telephone:tel, note})
+  });
+  const d = await r.json();
+  if(d.ok){
+    fermerModalClient();
+    chargerClients();
+  } else {
+    alert(d.msg || "Erreur");
+  }
+}
+
+async function supprimerClient(){
+  if(!_clientActif) return;
+  if(!confirm(`Supprimer ${_clientActif.nom} ?`)) return;
+  const r = await fetch("/api/clients/supprimer", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({id:_clientActif.id})
+  });
+  const d = await r.json();
+  if(d.ok){
+    fermerModalClient();
+    chargerClients();
+  } else {
+    alert(d.msg || "Erreur");
+  }
+}
+
+chargerClients();
+</script>
+</body></html>

@@ -1,0 +1,139 @@
+╔══════════════════════════════════════════════════════════════════╗
+║          GUIDE D'INSTALLATION — FastFood POS                    ║
+║          Développé par AKRAM SAIDI | 0671041101                 ║
+╚══════════════════════════════════════════════════════════════════╝
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ÉTAPE 1 — INSTALLER PYTHON
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  1. Aller sur : https://www.python.org/downloads/
+  2. Télécharger Python 3.11 ou plus récent
+  3. Lancer l'installeur
+  ⚠️  IMPORTANT : Cocher "Add Python to PATH" avant d'installer !
+  4. Cliquer "Install Now"
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ÉTAPE 2 — INSTALLER LES DÉPENDANCES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Ouvrir l'invite de commandes (CMD) et taper :
+
+    pip install flask openpyxl pywin32
+
+  Description des packages :
+  • flask      : serveur web de l'application (OBLIGATOIRE)
+  • openpyxl   : export Excel des ventes (recommandé)
+  • pywin32    : impression sur imprimantes Windows (recommandé)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ÉTAPE 3 — INSTALLATION DE L'APPLICATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  1. Copier le dossier fastfood_deploy sur le Bureau ou dans C:\
+  2. Double-cliquer sur INSTALLER.bat
+     → Installe Flask automatiquement
+     → Crée un raccourci "FastFood POS" sur le Bureau
+     → Configure le démarrage automatique avec Windows
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ÉTAPE 4 — DÉMARRER L'APPLICATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  • Double-cliquer sur le raccourci "FastFood POS" sur le Bureau
+    OU
+  • Double-cliquer sur LANCER.bat dans le dossier
+
+  Une fenêtre noire s'ouvre avec l'adresse du serveur :
+  ┌─────────────────────────────────────────────────┐
+  │  💻 PC local    : http://localhost:5000          │
+  │  📱 Téléphones  : http://192.168.1.XX:5000       │
+  └─────────────────────────────────────────────────┘
+
+  ⚠️  NE PAS FERMER cette fenêtre noire pendant l'utilisation !
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ACCÈS & COMPTES PAR DÉFAUT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ┌─────────────────┬────────────┬──────┬───────────────────────┐
+  │ Rôle            │ Login      │ PIN  │ Accès                 │
+  ├─────────────────┼────────────┼──────┼───────────────────────┤
+  │ ⚙️  Gérant      │ gerant     │ 1234 │ Caisse + Admin        │
+  │ 👤  Vendeur     │ vendeur    │ 0000 │ Caisse uniquement     │
+  │ 🍳  Cuisine     │ cuisine    │ 1111 │ Page cuisine          │
+  │ 🔐  Super Admin │ superadmin │ 9999 │ Licence + Config      │
+  └─────────────────┴────────────┴──────┴───────────────────────┘
+
+  ⚠️  Super Admin : cliquer 5x sur le copyright en bas du login
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  INSTALLATION SUR TÉLÉPHONE / TABLETTE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Connecter l'appareil au même WiFi que le PC, puis :
+
+  ANDROID :
+  1. Ouvrir Chrome → taper http://IP_DU_PC:5000
+  2. Menu ⋮ → "Ajouter à l'écran d'accueil"
+
+  IPHONE :
+  1. Ouvrir Safari → taper http://IP_DU_PC:5000
+  2. Bouton □↑ → "Sur l'écran d'accueil"
+
+  Guide détaillé disponible sur : http://IP_DU_PC:5000/installer
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  CONFIGURATION DES IMPRIMANTES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Pré-requis : pip install pywin32
+
+  1. Se connecter en tant que Gérant
+  2. Aller dans Panneau Gérant → Imprimantes
+  3. Cliquer "🔄 Détecter" pour voir les imprimantes Windows
+  4. Sélectionner l'imprimante dans la liste
+  5. Choisir le type : CAISSE (ticket) ou CUISINE (bon)
+  6. Enregistrer
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  SAUVEGARDE AUTOMATIQUE EXCEL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Pré-requis : pip install openpyxl
+
+  • Une sauvegarde Excel est créée AUTOMATIQUEMENT chaque nuit
+    dans le dossier : fastfood_deploy\sauvegardes\
+    Fichier : ventes_AAAA-MM-JJ.xlsx
+
+  • Téléchargement manuel : Gérant → TPE → "📥 Excel Aujourd'hui"
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  RÉSOLUTION DE PROBLÈMES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ❌ "Python n'est pas reconnu"
+     → Réinstaller Python en cochant "Add Python to PATH"
+
+  ❌ "No module named flask"
+     → Ouvrir CMD et taper : pip install flask
+
+  ❌ L'imprimante n'est pas détectée
+     → Taper dans CMD : pip install pywin32
+     → Redémarrer le serveur
+
+  ❌ Le téléphone ne trouve pas l'adresse
+     → Vérifier que PC et téléphone sont sur le même WiFi
+     → Désactiver temporairement le pare-feu Windows
+
+  ❌ Export Excel ne fonctionne pas
+     → Taper dans CMD : pip install openpyxl
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  SUPPORT TECHNIQUE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Développé par : AKRAM SAIDI
+  Téléphone     : 0671041101
+
+  © Tous droits réservés — FastFood POS

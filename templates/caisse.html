@@ -1,0 +1,2153 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>{{ br.nom_app }}</title>
+<style>
+:root{--bg:#F0F4F8;--hd:{{ br.couleur_en_tete }};--orange:#FF8C00;--green:#2E7D32;--red:#C62828;--purple:#6A1B9A;--blue:#1565C0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);height:100dvh;display:flex;flex-direction:column;overflow:hidden;touch-action:manipulation}
+
+/* ===== HEADER ===== */
+.hd{background:var(--hd);color:#fff;padding:8px 12px;display:flex;align-items:center;gap:8px;flex-shrink:0;min-height:48px}
+.hd-logo{font-size:15px;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-badge{background:#FF8C00;padding:3px 8px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap}
+.hd-btn{background:rgba(255,255,255,.18);border:none;color:#fff;padding:6px 10px;border-radius:8px;cursor:pointer;font-size:12px;white-space:nowrap}
+
+/* ===== BARRE CODE BARRE ===== */
+.bc-bar{background:#263238;padding:5px 10px;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.bc-bar input{flex:1;background:#37474F;color:#FFCC02;border:none;border-radius:6px;padding:7px 10px;font-size:14px;outline:none;font-family:monospace;min-width:0}
+.bc-bar button{background:var(--orange);color:#fff;border:none;border-radius:6px;padding:7px 12px;cursor:pointer;font-size:12px;font-weight:700;flex-shrink:0}
+.bc-msg{font-size:11px;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== LAYOUT PRINCIPAL ===== */
+.main{display:flex;flex:1;overflow:hidden}
+
+/* ===== SIDEBAR CATÉGORIES ===== */
+.sidebar{background:#263238;width:72px;flex-shrink:0;overflow-y:auto;overflow-x:hidden;padding:4px 3px;scrollbar-width:none}
+.sidebar::-webkit-scrollbar{display:none}
+.cat-btn{width:100%;background:#37474F;color:#B0BEC5;border:none;border-radius:8px;padding:10px 2px;margin-bottom:4px;font-size:10px;font-weight:700;cursor:pointer;line-height:1.4;text-align:center;word-break:break-word;transition:all .15s}
+.cat-btn.active,.cat-btn:active{background:var(--orange);color:#fff;transform:scale(.97)}
+.cat-emoji{font-size:18px;display:block;margin-bottom:2px}
+
+/* ===== GRILLE PRODUITS ===== */
+.products-wrap{flex:1;overflow-y:auto;padding:6px;-webkit-overflow-scrolling:touch}
+.products-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px}
+/* Mobile : 3 colonnes */
+@media(max-width:500px){.products-grid{grid-template-columns:repeat(3,1fr)}}
+/* Tablette : 4 colonnes */
+@media(min-width:600px) and (max-width:900px){.products-grid{grid-template-columns:repeat(4,1fr)}}
+
+.prod-card{border-radius:10px;padding:8px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:80px;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .1s,box-shadow .1s;user-select:none;position:relative;overflow:hidden}
+.prod-card:active{transform:scale(.93);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.prod-card .p-emoji{font-size:20px}
+.prod-card .p-nom{color:#fff;font-size:10px;font-weight:700;text-align:center;line-height:1.2;word-break:break-word;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 4px rgba(0,0,0,.5)}
+.prod-card .p-prix{color:#fff;font-size:11px;font-weight:800;margin-top:auto;text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 4px rgba(0,0,0,.5)}
+.prod-card .p-stock{position:absolute;top:4px;right:4px;font-size:9px;padding:1px 5px;border-radius:8px;color:#fff;font-weight:700}
+.prod-card .p-edit-btn{position:absolute;top:4px;left:4px;font-size:11px;width:22px;height:22px;border-radius:6px;border:none;background:rgba(0,0,0,.45);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:5;padding:0}
+.prod-card .p-edit-btn:hover{background:#5C6BC0}
+.prod-card .p-tailles{position:absolute;bottom:3px;left:3px;font-size:8px;background:rgba(0,0,0,.35);color:#fff;padding:1px 4px;border-radius:4px}
+
+/* ===== PANEL DROIT ===== */
+/* Desktop : colonne fixe */
+@media(min-width:768px){
+  .right-panel{
+    width:320px;
+    min-width:280px;
+    flex-shrink:0;
+    display:flex;
+    flex-direction:column;
+    background:#fff;
+    border-left:2px solid #ddd;
+    height:calc(100vh - var(--hd-h) - 36px);
+    overflow:hidden;
+  }
+  .mobile-cart-toggle{display:none}
+  .mobile-cart-overlay{display:none !important}
+  .mobile-bottom-bar{display:none !important}
+  /* Boutons action bien visibles */
+  .actions{padding:8px;background:#ECEFF1;flex-shrink:0}
+  .btn-act{padding:12px 4px;font-size:14px}
+}
+/* Mobile : drawer du bas */
+@media(max-width:767px){
+  .right-panel{display:none}
+  .mobile-bottom-bar{
+    position:fixed;bottom:0;left:0;right:0;z-index:150;
+    background:#212121;padding:8px 12px;
+    display:flex;align-items:center;justify-content:space-between;
+    gap:8px;border-top:2px solid #FF8C00
+  }
+  .mbb-total{display:flex;flex-direction:column;flex:1}
+  .mbb-btn{border:none;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer;color:#fff}
+  .mbb-print{background:var(--blue)}
+  .mbb-cart{background:var(--orange)}
+  .main{padding-bottom:64px}
+  .mobile-cart-overlay{position:fixed;inset:0;z-index:200;display:none;flex-direction:column}
+  .mobile-cart-overlay.open{display:flex}
+  .overlay-bg{flex:1;background:rgba(0,0,0,.5)}
+  .overlay-panel{background:#fff;border-radius:20px 20px 0 0;display:flex;flex-direction:column;max-height:88vh;overflow:hidden}
+  .overlay-drag{width:40px;height:4px;background:#ddd;border-radius:2px;margin:10px auto 6px}
+  /* Cartes produits plus grandes sur mobile */
+  .products-grid{grid-template-columns:repeat(3,1fr) !important;gap:8px !important}
+  .prod-card{min-height:95px !important}
+  .prod-card .p-emoji{font-size:26px !important}
+  .prod-card .p-nom{font-size:11px !important}
+  .prod-card .p-prix{font-size:12px !important}
+}
+
+/* ===== CONTENU PANEL DROIT ===== */
+.ticket-hd{background:var(--hd);color:#fff;padding:8px 12px;font-size:12px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.session-badge{background:#2E7D32;padding:3px 8px;border-radius:10px;font-size:11px;font-weight:700}
+
+.panier-table{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:#37474F;color:#fff;padding:6px 4px;text-align:center;position:sticky;top:0;z-index:1}
+th:nth-child(2){text-align:left}
+td{padding:6px 4px;border-bottom:1px solid #eee;text-align:center;vertical-align:middle}
+td:nth-child(2){text-align:left;font-size:11px}
+tr.sel-row{background:#FFF3E0}
+tr:active{background:#F5F5F5}
+.del-btn{background:none;border:none;color:#C62828;font-size:16px;cursor:pointer;padding:2px 6px}
+
+.total-zone{background:#212121;padding:10px 14px;flex-shrink:0}
+.total-line{display:flex;justify-content:space-between;align-items:center}
+.total-line span:first-child{color:#B0BEC5;font-size:13px}
+.total-line span:last-child{color:#69F0AE;font-size:20px;font-weight:800}
+
+/* Pavé numérique */
+.numpad-zone{padding:4px;background:#ECEFF1;flex-shrink:0}
+.saisie-num{background:#37474F;color:#FFCC02;text-align:right;padding:4px 10px;border-radius:6px;font-family:monospace;font-size:15px;margin-bottom:3px;font-weight:700}
+.np-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+.np-btn{padding:9px 0;border:none;border-radius:7px;font-size:15px;font-weight:700;cursor:pointer;transition:opacity .1s}
+.np-btn:active{opacity:.8}
+.n-num{background:var(--orange);color:#fff}
+.n-del{background:#E65100;color:#fff}
+.n-c{background:var(--red);color:#fff}
+
+/* Boutons action */
+.actions{padding:8px;background:#ECEFF1;display:flex;flex-direction:column;gap:5px;flex-shrink:0;border-top:2px solid #ddd}
+.act-row{display:flex;gap:5px}
+.btn-act{flex:1;padding:13px 4px;border:none;border-radius:9px;color:#fff;font-size:14px;font-weight:800;cursor:pointer;transition:opacity .1s;min-height:44px}
+.btn-act:active{opacity:.85}
+.b-ticket{background:var(--purple)}
+.b-print{background:var(--blue)}
+.b-cancel{background:var(--red)}
+.b-raz{background:#455A64}
+
+/* ===== MODAL TAILLES ===== */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:300;align-items:flex-end;justify-content:center}
+.modal-bg.show{display:flex}
+.modal-box{background:var(--hd);border-radius:20px 20px 0 0;padding:16px;width:100%;max-width:400px}
+.modal-box h3{color:#fff;text-align:center;font-size:16px;margin-bottom:12px}
+.modal-btns{display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow-y:auto}
+.modal-btns button{padding:14px;border:none;border-radius:10px;color:#fff;font-size:15px;font-weight:700;cursor:pointer;transition:opacity .1s}
+.modal-btns button:active{opacity:.85}
+.modal-close{background:#C62828;color:#fff;border:none;border-radius:10px;width:100%;padding:12px;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px}
+
+/* ===== TOAST ===== */
+.toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:#2E7D32;color:#fff;padding:9px 18px;border-radius:20px;font-size:13px;font-weight:700;z-index:400;display:none;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+
+/* ===== MODAL QUANTITÉ ===== */
+.qte-modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:350;align-items:flex-end;justify-content:center}
+.qte-modal-bg.show{display:flex}
+.qte-box{background:#fff;border-radius:20px 20px 0 0;padding:16px;width:100%;max-width:420px}
+.qte-box h3{text-align:center;font-size:16px;color:#1A237E;margin-bottom:4px}
+.qte-box .qte-prix{text-align:center;font-size:13px;color:#546E7A;margin-bottom:14px}
+.qte-display{background:#F0F4F8;border-radius:10px;text-align:center;font-size:36px;font-weight:800;color:#1A237E;padding:12px;margin-bottom:12px;letter-spacing:4px}
+.qte-np{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.qte-np button{padding:16px 0;border:none;border-radius:10px;font-size:20px;font-weight:700;cursor:pointer}
+.qte-np button:active{opacity:.8}
+.qte-n{background:#FF8C00;color:#fff}
+.qte-del{background:#E65100;color:#fff}
+.qte-actions{display:flex;gap:8px}
+.qte-ok{flex:2;background:#2E7D32;color:#fff;border:none;border-radius:10px;padding:14px;font-size:16px;font-weight:700;cursor:pointer}
+.qte-cuisine{flex:1;background:#6A1B9A;color:#fff;border:none;border-radius:10px;padding:14px;font-size:13px;font-weight:700;cursor:pointer}
+.qte-cancel{flex:1;background:#C62828;color:#fff;border:none;border-radius:10px;padding:14px;font-size:14px;font-weight:700;cursor:pointer}
+.qte-note{width:100%;padding:8px 10px;border:1.5px solid #ddd;border-radius:8px;font-size:13px;margin-bottom:8px;outline:none}
+.qte-note:focus{border-color:#6A1B9A}
+/* Bouton cuisine dans header */
+.btn-cuisine{background:#6A1B9A;color:#fff;padding:6px 10px;border:none;border-radius:8px;font-size:12px;cursor:pointer;font-weight:700}
+
+/* ===== MODAL PAIEMENT ===== */
+.pay-modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:350;align-items:flex-end;justify-content:center}
+.pay-modal-bg.show{display:flex}
+.pay-box{background:#fff;border-radius:20px 20px 0 0;padding:0;width:100%;max-width:440px;max-height:90vh;overflow-y:auto}
+.pay-hd{background:#1A237E;padding:14px 18px;border-radius:20px 20px 0 0;display:flex;align-items:center;justify-content:space-between}
+.pay-hd h3{color:#fff;font-size:16px}
+.pay-close{background:#C62828;color:#fff;border:none;border-radius:8px;padding:6px 14px;cursor:pointer;font-size:14px}
+.pay-body{padding:16px}
+/* Boutons mode paiement */
+.pay-modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.pay-mode-btn{padding:14px 8px;border:2px solid #ddd;border-radius:10px;background:#F5F5F5;cursor:pointer;text-align:center;font-size:14px;font-weight:700;transition:all .15s}
+.pay-mode-btn.selected{border-color:#1A237E;background:#E8EAF6;color:#1A237E}
+.pay-mode-btn:active{transform:scale(.97)}
+.pay-total{background:#212121;color:#69F0AE;font-size:22px;font-weight:900;text-align:center;padding:12px;border-radius:10px;margin-bottom:14px}
+.pay-input{width:100%;padding:12px;border:1.5px solid #ddd;border-radius:8px;font-size:16px;outline:none;margin-bottom:8px}
+.pay-input:focus{border-color:#1A237E}
+.pay-rendu{background:#E8F5E9;border-radius:8px;padding:10px;text-align:center;font-size:15px;font-weight:700;color:#2E7D32;margin-bottom:10px;display:none}
+.pay-ok{width:100%;padding:14px;border:none;border-radius:10px;background:#2E7D32;color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+.pay-ok:active{opacity:.9}
+
+/* ===== TPE ATTENTE ===== */
+.tpe-modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:600;align-items:center;justify-content:center}
+.tpe-modal-bg.show{display:flex}
+.tpe-box{background:#fff;border-radius:16px;padding:28px 24px;width:90%;max-width:360px;text-align:center}
+.tpe-icon{font-size:56px;margin-bottom:12px;animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+.tpe-title{font-size:18px;font-weight:800;color:#1A237E;margin-bottom:6px}
+.tpe-montant{font-size:28px;font-weight:900;color:#2E7D32;margin-bottom:8px}
+.tpe-status{font-size:14px;color:#546E7A;margin-bottom:20px;min-height:20px}
+.tpe-ok{background:#2E7D32;color:#fff;border:none;border-radius:10px;padding:12px 24px;font-size:15px;font-weight:700;cursor:pointer;width:100%;margin-bottom:8px}
+.tpe-cancel{background:#C62828;color:#fff;border:none;border-radius:10px;padding:10px 24px;font-size:14px;font-weight:700;cursor:pointer;width:100%}
+/* Mode TPE PC uniquement */
+.tpe-pc-only{display:none}
+
+/* ===== TABLES ===== */
+.tables-modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:350;align-items:center;justify-content:center;padding:16px}
+.tables-modal-bg.show{display:flex}
+.tables-box{background:#fff;border-radius:16px;width:100%;max-width:480px;max-height:80vh;overflow-y:auto;padding:16px}
+.tables-box h3{color:#1A237E;font-size:16px;margin-bottom:12px;text-align:center}
+.tables-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}
+.table-btn{border-radius:10px;padding:14px 8px;border:none;cursor:pointer;text-align:center;font-size:13px;font-weight:700;transition:all .15s}
+.table-btn:active{transform:scale(.95)}
+.table-libre{background:#E8F5E9;color:#2E7D32;border:2px solid #2E7D32}
+.table-occupee{background:#FFEBEE;color:#C62828;border:2px solid #C62828}
+.table-active{background:#1A237E;color:#fff;border:2px solid #1A237E}
+.table-info{font-size:10px;font-weight:400;margin-top:3px;opacity:.8}
+
+/* ===== MODAL RECETTE ===== */
+.recette-modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:350;align-items:flex-end;justify-content:center}
+.recette-modal-bg.show{display:flex}
+.recette-box{background:#0D1117;border-radius:20px 20px 0 0;padding:0;width:100%;max-width:480px;max-height:90vh;overflow-y:auto}
+.rm-header{background:#1A237E;padding:14px 18px;border-radius:20px 20px 0 0;display:flex;align-items:center;justify-content:space-between}
+.rm-header h3{color:#fff;font-size:16px}
+.rm-close{background:#C62828;color:#fff;border:none;border-radius:8px;padding:6px 14px;cursor:pointer;font-size:14px}
+.rm-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}
+.rm-kpi{border-radius:10px;padding:12px;text-align:center}
+.rm-kpi p{font-size:10px;color:#9CA3AF;margin-bottom:4px}
+.rm-kpi h2{font-size:18px;font-weight:800;color:#fff}
+.rm-section{padding:0 12px 12px}
+.rm-section h4{color:#58A6FF;font-size:13px;margin-bottom:8px;border-bottom:1px solid #21262D;padding-bottom:4px}
+.rm-table{width:100%;border-collapse:collapse;font-size:13px}
+
+/* ===== TICKET PRINT ===== */
+@media print{body *{display:none}.ticket-print{display:block !important;font-family:monospace;font-size:12px;white-space:pre}}
+</style>
+  <!-- PWA -->
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="theme-color" content="#1A237E">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="POS Caisse">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="icon" href="/static/icon-192.png">
+  <script>
+    if("serviceWorker" in navigator){
+      navigator.serviceWorker.register("/static/sw.js").catch(()=>{});
+    }
+  </script>
+</head>
+<body>
+
+<!-- En-tête -->
+<div class="hd">
+  <div class="hd-logo">{{ br.emoji }} {{ br.nom_app }}</div>
+  <div class="hd-badge">{% if user.role=='gerant' %}⚙️{% else %}👤{% endif %} {{ user.nom[:12] }}</div>
+  {% if user.role=='gerant' %}<button class="hd-btn" onclick="location.href='/gerant'">Admin</button>{% endif %}
+  <button class="hd-btn" onclick="voirRecette()">💰</button>
+  <button class="hd-btn" onclick="ouvrirTables()" id="btn-table" style="background:#1565C0">🪑 Tables</button>
+  <button class="hd-btn btn-cuisine" onclick="location.href='/cuisine'" target="_blank">🍳 Cuisine</button>
+  <button class="hd-btn" onclick="location.href='/logout'">🔓</button>
+</div>
+
+<!-- Barre code barre / recherche -->
+<div class="bc-bar">
+  <span style="color:#B0BEC5;font-size:11px;flex-shrink:0">🔍</span>
+  <input type="text" id="bc-input" placeholder="Code barre ou nom du produit…" autocomplete="off" autocorrect="off" autocapitalize="off"
+    oninput="_rechercheLive(this.value)">
+  <button onclick="scanCode()">🔍</button>
+  <span class="bc-msg" id="bc-msg" style="color:#69F0AE"></span>
+</div>
+<div id="recherche-resultats" style="display:none;background:#1E2530;border-radius:0 0 10px 10px;max-height:280px;overflow-y:auto;position:relative;z-index:50"></div>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Sidebar catégories -->
+  <div class="sidebar" id="sidebar">
+    <div style="padding:4px 4px 6px">
+      <input type="text" id="cat-search" placeholder="🔍 Catégorie…" autocomplete="off"
+        oninput="_filtrerCategories(this.value)"
+        style="width:100%;padding:6px 8px;border-radius:6px;border:none;background:#263238;color:#ECEFF1;font-size:11px;outline:none;box-sizing:border-box">
+    </div>
+    {% for cat in cats %}
+    {% set emojis = {'Café':'☕','Jus':'🥤','Glaces':'🍦','Viennoiserie':'🥐','Pizza':'🍕','Sandwich':'🥪','Crêpe':'🥞'} %}
+    <button class="cat-btn" id="cat-{{ loop.index }}" data-cat="{{ cat }}" onclick="chargerCat('{{ cat }}',this)">
+      <span class="cat-emoji">{{ emojis.get(cat,'🛒') }}</span>{{ cat }}
+    </button>
+    {% endfor %}
+    <button class="cat-btn" style="background:#455A64;margin-top:8px" onclick="ouvrirCatDefautModal()">
+      ⭐ Catégorie par défaut
+    </button>
+  </div>
+
+  <!-- Grille produits -->
+  <div class="products-wrap">
+    <div class="products-grid" id="prod-grid"></div>
+  </div>
+
+  <!-- Panel droit (desktop) -->
+  <div class="right-panel" id="right-panel">
+    <!-- En-tête vendeur + chiffre session -->
+    <div class="ticket-hd">
+      <span style="display:flex;align-items:center;gap:6px">
+        🧾 <b>{{ user.nom[:14] }}</b>
+        {% if _tableActive is defined %}<span id="table-badge-hd" style="display:none;background:#E65100;padding:2px 8px;border-radius:8px;font-size:11px"></span>{% endif %}
+      </span>
+      <span class="session-badge" id="session-total">0.00 MAD</span>
+    </div>
+    <!-- Panier -->
+    <div class="panier-table">
+      <table>
+        <thead><tr><th>QTÉ</th><th>Article</th><th>MAD</th><th></th></tr></thead>
+        <tbody id="panier-body"></tbody>
+      </table>
+    </div>
+    <!-- Total -->
+    <div class="total-zone">
+      <div class="total-line">
+        <span>TOTAL</span>
+        <span id="total-ttc">0.00 MAD</span>
+      </div>
+    </div>
+    <!-- Pavé numérique -->
+    <div class="numpad-zone">
+      <div class="saisie-num" id="saisie-num">0</div>
+      <div class="np-grid">
+        {% for n in ['7','8','9','⌫','4','5','6','C','1','2','3',','] %}
+        <button class="np-btn {% if n=='⌫' %}n-del{% elif n=='C' %}n-c{% else %}n-num{% endif %}" onclick="pave('{{ n }}')">{{ n }}</button>
+        {% endfor %}
+        <button class="np-btn n-num" style="grid-column:span 4" onclick="pave('0')">0</button>
+      </div>
+    </div>
+    <!-- Boutons actions — toujours visibles -->
+    <div class="actions">
+      <div class="act-row" style="margin-bottom:6px">
+        <button class="btn-act" style="background:#5C6BC0;font-size:12px" onclick="ouvrirChangerPrix()">🏷️ Changer prix</button>
+      </div>
+      <button class="btn-act" style="background:#2E7D32;font-size:15px;min-height:50px" onclick="ouvrirPaiement()">💳 PAYER</button>
+      <!-- Envoi auto cuisine à chaque paiement -->
+      <div class="act-row">
+        <button class="btn-act b-cancel" onclick="annuler()">✖ ANNULER</button>
+        {% if user.role=='gerant' %}<button class="btn-act b-raz" onclick="razCaisse()">🗑 RAZ</button>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Barre bas mobile permanente -->
+<div class="mobile-bottom-bar" id="mobile-bottom-bar">
+  <div class="mbb-total">
+    <span style="font-size:11px;color:#B0BEC5">TOTAL</span>
+    <span id="mbb-total" style="font-size:18px;font-weight:800;color:#69F0AE">0.00 MAD</span>
+  </div>
+  <div style="display:flex;gap:6px">
+    <button class="mbb-btn" style="background:#2E7D32" onclick="ouvrirPaiement()">💳 Payer</button>
+    <button class="mbb-btn mbb-cart"   onclick="ouvrirPanierMobile()">
+      🛒 Panier <span id="cart-count" style="background:#C62828;color:#fff;border-radius:10px;padding:1px 6px;font-size:11px;display:none">0</span>
+    </button>
+  </div>
+</div>
+
+<!-- Overlay panier mobile -->
+<div class="mobile-cart-overlay" id="mobile-cart">
+  <div class="overlay-bg" onclick="fermerPanierMobile()"></div>
+  <div class="overlay-panel">
+    <div class="overlay-drag"></div>
+    <div class="ticket-hd">
+      <span>🧾 Panier — {{ user.nom[:14] }}</span>
+      <span class="session-badge" id="session-total-m">0.00 MAD</span>
+    </div>
+    <div class="panier-table" style="max-height:25vh"><table>
+      <thead><tr><th>QTÉ</th><th>Article</th><th>MAD</th><th></th></tr></thead>
+      <tbody id="panier-body-m"></tbody>
+    </table></div>
+    <div class="total-zone"><div class="total-line"><span>TOTAL</span><span id="total-ttc-m">0.00 MAD</span></div></div>
+    <div class="numpad-zone">
+      <div class="saisie-num" id="saisie-num-m">0</div>
+      <div class="np-grid">
+        {% for n in ['7','8','9','⌫','4','5','6','C','1','2','3',','] %}
+        <button class="np-btn {% if n=='⌫' %}n-del{% elif n=='C' %}n-c{% else %}n-num{% endif %}" onclick="pave('{{ n }}')">{{ n }}</button>
+        {% endfor %}
+        <button class="np-btn n-num" style="grid-column:span 4" onclick="pave('0')">0</button>
+      </div>
+    </div>
+    <div class="actions">
+      <div class="act-row" style="margin-bottom:6px">
+        <button class="btn-act" style="background:#5C6BC0;font-size:12px" onclick="ouvrirChangerPrix()">🏷️ Changer prix</button>
+      </div>
+      <button class="btn-act" style="background:#2E7D32;font-size:15px" onclick="ouvrirPaiement()">💳 PAYER</button>
+      <!-- Envoi auto cuisine à chaque paiement -->
+      <div class="act-row">
+        <button class="btn-act b-cancel" onclick="annuler()">✖ ANNULER</button>
+        {% if user.role=='gerant' %}<button class="btn-act b-raz" onclick="razCaisse()">🗑 RAZ</button>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal tailles -->
+<div class="modal-bg" id="modal-tailles">
+  <div class="modal-box">
+    <h3 id="modal-titre">Choisir</h3>
+    <div class="modal-btns" id="modal-btns"></div>
+    <button class="modal-close" onclick="fermerModal()">✖ Fermer</button>
+  </div>
+</div>
+
+<!-- Modal catégorie par défaut -->
+<div class="modal-bg" id="modal-cat-defaut">
+  <div class="modal-box">
+    <h3>⭐ Catégorie affichée à l'ouverture</h3>
+    <div class="modal-btns" id="cat-defaut-btns"></div>
+    <button class="modal-close" onclick="fermerCatDefautModal()">✖ Fermer</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- ===== MODAL TPE ATTENTE ===== -->
+<div class="tpe-modal-bg" id="tpe-modal">
+  <div class="tpe-box">
+    <div class="tpe-icon" id="tpe-icon">💳</div>
+    <div class="tpe-title">Paiement TPE</div>
+    <div class="tpe-montant" id="tpe-montant">0.00 MAD</div>
+    <div class="tpe-status" id="tpe-status">Présentez votre carte ou téléphone au terminal…</div>
+    <button class="tpe-ok"     id="tpe-ok-btn"    onclick="tpeValide()"  style="display:none">✅ Confirmer manuellement</button>
+    <button class="tpe-cancel" id="tpe-cancel-btn" onclick="tpeAnnuler()">✖ Annuler</button>
+  </div>
+</div>
+
+<!-- ===== MODAL PAIEMENT ===== -->
+<div class="pay-modal-bg" id="pay-modal">
+  <div class="pay-box">
+    <div class="pay-hd">
+      <h3>💳 Encaissement</h3>
+      <button class="pay-close" onclick="fermerPaiement()">✖</button>
+    </div>
+    <div class="pay-body">
+      <div class="pay-total" id="pay-total-disp">0.00 MAD</div>
+
+      <!-- Numéro de table -->
+      <div style="margin-bottom:12px">
+        <label style="font-size:13px;color:#546E7A;display:block;margin-bottom:4px">🪑 Numéro de table (optionnel)</label>
+        <input id="pay-table" class="pay-input" placeholder="Ex: 1, 2, Terrasse 3…" style="margin-bottom:0">
+      </div>
+
+      <!-- Mode de paiement -->
+      <label style="font-size:13px;color:#546E7A;display:block;margin-bottom:8px">Mode de paiement</label>
+      <div class="pay-modes">
+        <button class="pay-mode-btn selected" id="pm-especes" onclick="choisirMode('especes')">💵 Espèces</button>
+        <button class="pay-mode-btn" id="pm-tpe" onclick="choisirMode('tpe')">💳 TPE / Carte</button>
+        <button class="pay-mode-btn" id="pm-mixte" onclick="choisirMode('mixte')">💵+💳 Mixte</button>
+        <button class="pay-mode-btn" id="pm-cheque" onclick="choisirMode('cheque')">📄 Chèque</button>
+        <button class="pay-mode-btn" id="pm-credit" onclick="choisirMode('credit')">🤝 Crédit</button>
+        <button class="pay-mode-btn" id="pm-livreur" onclick="choisirMode('livreur')" style="font-size:12px">🛵 Charger camionnette</button>
+      </div>
+
+      <!-- Sélection client (mode crédit) -->
+      <div id="zone-credit" style="display:none;margin-bottom:8px">
+        <label style="font-size:13px;color:#546E7A;display:block;margin-bottom:4px">Client</label>
+        <input id="pay-credit-search" class="pay-input" placeholder="Rechercher un client…" oninput="_rechercheClientCredit(this.value)" style="margin-bottom:6px">
+        <div id="pay-credit-resultats" style="background:#F5F5F5;border-radius:8px;max-height:160px;overflow-y:auto;display:none"></div>
+        <div id="pay-credit-selectionne" style="display:none;background:#E8F5E9;border-radius:8px;padding:10px;margin-top:6px">
+          <div style="font-weight:bold;color:#2E7D32" id="pay-credit-nom"></div>
+          <div style="font-size:12px;color:#546E7A" id="pay-credit-solde-ligne">Solde dû actuel : <b id="pay-credit-solde"></b> MAD</div>
+          <button onclick="_deselectionnerClientCredit()" style="margin-top:6px;background:#C62828;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer">✖ Changer de client</button>
+        </div>
+      </div>
+
+      <!-- Sélection livreur (mode "Charger camionnette") -->
+      <div id="zone-livreur" style="display:none;margin-bottom:8px">
+        <label style="font-size:13px;color:#546E7A;display:block;margin-bottom:4px">Livreur</label>
+        <select id="pay-livreur-select" class="pay-input" style="margin-bottom:6px"></select>
+        <div style="font-size:12px;color:#546E7A;background:#FFF3E0;border-radius:8px;padding:8px">
+          🛵 Cette vente est comptabilisée normalement dans le chiffre
+          d'affaires (au prix catalogue habituel) et le stock magasin est
+          décrémenté. Les articles sont ajoutés au stock "camionnette" du
+          livreur, et le montant total sera dû au gérant par le livreur.
+        </div>
+      </div>
+
+      <!-- Montant espèces (mode espèces) -->
+      <div id="zone-especes">
+        <label style="font-size:13px;color:#546E7A;display:block;margin-bottom:4px">Montant remis par le client</label>
+        <input id="pay-especes" class="pay-input" type="number" step="0.01" placeholder="Saisir le montant remis…" oninput="calcRendu()">
+        <div class="pay-rendu" id="pay-rendu">Rendu monnaie : 0.00 MAD</div>
+      </div>
+
+      <!-- Montant TPE (mode mixte) -->
+      <div id="zone-mixte" style="display:none">
+        <label style="font-size:13px;color:#546E7A;display:block;margin-bottom:4px">Montant payé par TPE</label>
+        <input id="pay-tpe-montant" class="pay-input" type="number" step="0.01" placeholder="Montant TPE" oninput="calcMixte()">
+        <div id="pay-reste-especes" style="font-size:13px;color:#546E7A;margin-bottom:8px"></div>
+        <label style="font-size:13px;color:#546E7A;display:block;margin-bottom:4px">Montant espèces</label>
+        <input id="pay-esp-montant" class="pay-input" type="number" step="0.01" placeholder="Montant espèces">
+      </div>
+
+      <button class="pay-ok" onclick="validerPaiement()">✅ VALIDER &amp; IMPRIMER</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL TABLES ===== -->
+<div class="tables-modal-bg" id="tables-modal">
+  <div class="tables-box">
+
+    <!-- Vue liste tables -->
+    <div id="tables-view-liste">
+      <h3 style="margin-bottom:12px">🪑 Choisir / Gérer une table</h3>
+      <div id="tables-grid" class="tables-grid"></div>
+      <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+        <input id="new-table-input" placeholder="Nouvelle table (ex: Terrasse 1, Bar…)"
+               style="flex:1;padding:8px;border:1.5px solid #ddd;border-radius:7px;font-size:13px;outline:none">
+        <button onclick="creerTable()" style="background:#1565C0;color:#fff;border:none;border-radius:7px;padding:8px 12px;cursor:pointer;font-size:13px;font-weight:bold">➕</button>
+      </div>
+      <button onclick="fermerTables()" style="width:100%;margin-top:8px;background:#546E7A;color:#fff;border:none;border-radius:8px;padding:10px;cursor:pointer;font-size:14px;font-weight:700">✖ Fermer</button>
+    </div>
+
+    <!-- Vue détail d'une table -->
+    <div id="tables-view-detail" style="display:none">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <button onclick="retourListeTables()" style="background:#546E7A;color:#fff;border:none;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:13px">← Retour</button>
+        <h3 id="detail-titre" style="flex:1">Table 1</h3>
+        <span id="detail-heure" style="font-size:12px;color:#546E7A"></span>
+      </div>
+
+      <!-- Articles de la table -->
+      <div style="background:#F5F5F5;border-radius:8px;padding:10px;margin-bottom:12px;max-height:35vh;overflow-y:auto">
+        <div id="detail-articles"></div>
+        <div style="border-top:2px solid #ddd;margin-top:8px;padding-top:8px;display:flex;justify-content:space-between;align-items:center">
+          <span style="font-weight:bold;font-size:14px">TOTAL</span>
+          <span id="detail-total" style="font-weight:900;font-size:18px;color:#1A237E">0.00 MAD</span>
+        </div>
+      </div>
+
+      <!-- Mode de paiement pour l'addition -->
+      <label style="font-size:12px;color:#546E7A;display:block;margin-bottom:6px">Mode de paiement</label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px">
+        <button class="pay-mode-btn selected" id="tpm-especes" onclick="choisirModeTable('especes')">💵 Espèces</button>
+        <button class="pay-mode-btn" id="tpm-tpe"     onclick="choisirModeTable('tpe')">💳 TPE</button>
+        <button class="pay-mode-btn" id="tpm-mixte"   onclick="choisirModeTable('mixte')">💵+💳 Mixte</button>
+        <button class="pay-mode-btn" id="tpm-cheque"  onclick="choisirModeTable('cheque')">📄 Chèque</button>
+      </div>
+
+      <div id="detail-zone-esp" style="margin-bottom:8px">
+        <input id="detail-esp" type="number" step="0.01" placeholder="Montant remis…"
+               style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:14px;outline:none"
+               oninput="calcRenduTable()">
+        <div id="detail-rendu" style="display:none;background:#E8F5E9;border-radius:6px;padding:8px;margin-top:4px;text-align:center;font-size:13px;font-weight:700;color:#2E7D32"></div>
+      </div>
+      <div id="detail-zone-mixte" style="display:none;margin-bottom:8px">
+        <input id="detail-tpe" type="number" step="0.01" placeholder="Montant TPE"
+               style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:14px;outline:none;margin-bottom:6px"
+               oninput="calcMixteTable()">
+        <input id="detail-esp2" type="number" step="0.01" placeholder="Montant espèces"
+               style="width:100%;padding:9px;border:1.5px solid #ddd;border-radius:7px;font-size:14px;outline:none">
+        <div id="detail-reste" style="font-size:12px;color:#546E7A;margin-top:4px"></div>
+      </div>
+
+      <!-- Boutons actions -->
+      <button id="btn-addition" onclick="imprimerAdditionTable()"
+              style="width:100%;padding:13px;background:#2E7D32;color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:15px;font-weight:800;margin-bottom:6px">
+        🖨️ IMPRIMER L'ADDITION &amp; ENCAISSER
+      </button>
+      <div style="display:flex;gap:6px">
+        <button onclick="ajouterArticlesTable()"
+                style="flex:1;padding:10px;background:#1565C0;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700">
+          ➕ Ajouter articles
+        </button>
+        <button onclick="viderTableConfirm()"
+                style="flex:1;padding:10px;background:#C62828;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700">
+          🗑 Vider la table
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Modal Ma Recette -->
+<div class="recette-modal-bg" id="recette-modal">
+  <div class="recette-box">
+    <div class="rm-header">
+      <h3>📊 Ma Recette — {{ user.nom }}</h3>
+      <button class="rm-close" onclick="fermerRecette()">✖ Fermer</button>
+    </div>
+    <div class="rm-kpis">
+      <div class="rm-kpi" style="background:#E65100">
+        <p>Session en cours</p>
+        <h2 id="rm-session">0.00 MAD</h2>
+      </div>
+      <div class="rm-kpi" style="background:#2E7D32">
+        <p>Aujourd'hui</p>
+        <h2 id="rm-aujourdhui">0.00 MAD</h2>
+      </div>
+      <div class="rm-kpi" style="background:#1565C0">
+        <p>Nb ventes</p>
+        <h2 id="rm-nb">0</h2>
+      </div>
+    </div>
+    <div class="rm-kpis" style="padding-top:0">
+      <div class="rm-kpi" style="background:#546E7A;grid-column:span 1">
+        <p>Panier actuel</p>
+        <h2 id="rm-panier">0.00 MAD</h2>
+      </div>
+      <div class="rm-kpi" style="background:#4A148C;grid-column:span 2">
+        <p>Panier moyen</p>
+        <h2 id="rm-moy">0.00 MAD</h2>
+      </div>
+    </div>
+    <div class="rm-kpis" style="padding-top:0;grid-template-columns:repeat(4,1fr)">
+      <div class="rm-kpi" style="background:#2E7D32;padding:8px">
+        <p>💵 Espèces</p>
+        <h2 id="rm-rep-especes" style="font-size:14px">0.00</h2>
+      </div>
+      <div class="rm-kpi" style="background:#1565C0;padding:8px">
+        <p>💳 TPE</p>
+        <h2 id="rm-rep-tpe" style="font-size:14px">0.00</h2>
+      </div>
+      <div class="rm-kpi" style="background:#546E7A;padding:8px">
+        <p>📄 Chèque</p>
+        <h2 id="rm-rep-cheque" style="font-size:14px">0.00</h2>
+      </div>
+      <div class="rm-kpi" style="background:#E65100;padding:8px">
+        <p>🤝 Crédit</p>
+        <h2 id="rm-rep-credit" style="font-size:14px">0.00</h2>
+      </div>
+    </div>
+    <div class="rm-section">
+      <h4>🕐 Dernières ventes du jour</h4>
+      <table class="rm-table">
+        <thead>
+          <tr>
+            <th style="background:#161B22;color:#8B949E;padding:6px 4px;text-align:left">Heure</th>
+            <th style="background:#161B22;color:#8B949E;padding:6px 4px;text-align:left">Articles</th>
+            <th style="background:#161B22;color:#8B949E;padding:6px 4px;text-align:center">Mode</th>
+            <th style="background:#161B22;color:#8B949E;padding:6px 4px;text-align:left">Total</th>
+          </tr>
+        </thead>
+        <tbody id="rm-ventes" style="color:#E6EDF3"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Quantité + Note -->
+
+<div class="qte-modal-bg" id="qte-modal">
+  <div class="qte-box">
+    <h3 id="qte-prod-nom">Produit</h3>
+    <div class="qte-prix" id="qte-prod-prix"></div>
+    <div class="qte-display" id="qte-display">1</div>
+    <div class="qte-np">
+      {% for n in ['7','8','9','4','5','6','1','2','3','⌫','0','C'] %}
+      <button class="{% if n=='⌫' %}qte-del{% elif n=='C' %}qte-del{% else %}qte-n{% endif %}"
+              onclick="qtePave('{{ n }}')">{{ n }}</button>
+      {% endfor %}
+      <button class="qte-n" style="grid-column:span 3" onclick="qtePave(',')">,</button>
+    </div>
+    <input class="qte-note" id="qte-note" placeholder="📝 Note pour la cuisine (ex: sans oignon, bien cuit…)">
+    <div class="qte-actions">
+      <button class="qte-ok"      onclick="qteValider()">✅ Ajouter</button>
+
+      <button class="qte-cancel"  onclick="qteAnnuler()">✖</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const EMOJIS={Café:"☕",Jus:"🥤",Glaces:"🍦",Viennoiserie:"🥐",Pizza:"🍕",Sandwich:"🥪","Crêpe":"🥞"};
+const cats = {{ cats|tojson }};
+let panier=[], selIdx=-1, saisie="", sessionTotal=0, catActive="";
+
+// ===== CATÉGORIES =====
+// Limite d'affichage par lot pour éviter le blocage avec de gros catalogues
+const PROD_BATCH_SIZE = 60;
+let _produitsCatActuelle = [];
+let _produitsAffiches = 0;
+
+async function chargerCat(cat, btn) {
+  catActive = cat;
+  document.querySelectorAll(".cat-btn").forEach(b=>b.classList.remove("active"));
+  if(btn) btn.classList.add("active");
+
+  const grid = document.getElementById("prod-grid");
+  grid.innerHTML = '<div style="padding:20px;text-align:center;color:#888;width:100%">⏳ Chargement…</div>';
+
+  const r = await fetch(`/api/produits/${encodeURIComponent(cat)}`);
+  const prods = await r.json();
+
+  _produitsCatActuelle = prods;
+  _produitsAffiches = 0;
+  grid.innerHTML = "";
+
+  // Si catégorie volumineuse, prévenir + ajouter recherche locale
+  if(prods.length > PROD_BATCH_SIZE){
+    const info = document.createElement("div");
+    info.style.cssText = "width:100%;padding:6px 8px;font-size:11px;color:#888;text-align:center";
+    info.textContent = `${prods.length} produits — utilisez 🔍 pour chercher rapidement`;
+    grid.appendChild(info);
+  }
+
+  _afficherLotProduits(cat, grid);
+}
+
+function _afficherLotProduits(cat, grid){
+  const debut = _produitsAffiches;
+  const fin   = Math.min(debut + PROD_BATCH_SIZE, _produitsCatActuelle.length);
+
+  for(let i=debut; i<fin; i++){
+    grid.appendChild(_creerCardProduit(_produitsCatActuelle[i], cat));
+  }
+  _produitsAffiches = fin;
+
+  // Retirer ancien bouton "voir plus"
+  const oldBtn = document.getElementById("voir-plus-btn");
+  if(oldBtn) oldBtn.remove();
+
+  if(_produitsAffiches < _produitsCatActuelle.length){
+    const btn = document.createElement("button");
+    btn.id = "voir-plus-btn";
+    btn.textContent = `⬇️ Voir plus (${_produitsCatActuelle.length - _produitsAffiches} restants)`;
+    btn.style.cssText = "width:100%;padding:12px;margin-top:8px;background:#37474F;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;grid-column:1/-1";
+    btn.onclick = () => { btn.remove(); _afficherLotProduits(cat, grid); };
+    grid.appendChild(btn);
+  }
+}
+
+// Calcule si le texte doit être blanc ou noir selon la luminosité du fond
+function _texteContraste(hex){
+  if(!hex || hex[0] !== "#") return "#fff";
+  let h = hex.slice(1);
+  if(h.length === 3) h = h.split("").map(c=>c+c).join("");
+  if(h.length !== 6) return "#fff";
+  const r = parseInt(h.substr(0,2),16), g = parseInt(h.substr(2,2),16), b = parseInt(h.substr(4,2),16);
+  const luminance = (0.299*r + 0.587*g + 0.114*b) / 255;
+  return luminance > 0.6 ? "#1a1a1a" : "#fff";
+}
+
+function _creerCardProduit(p, cat){
+    const s  = p.stock ?? 0;
+    const bg = s<=0 ? "#757575" : p.couleur;
+    const txtColor = _texteContraste(bg);
+    const txtShadow = txtColor === "#fff"
+        ? "0 1px 2px rgba(0,0,0,.85),0 0 4px rgba(0,0,0,.5)"
+        : "0 1px 2px rgba(255,255,255,.85),0 0 4px rgba(255,255,255,.5)";
+    const sbadge = s<=0 ? `<span class="p-stock" style="background:#B71C1C">📦${s}</span>`
+                  :s<=5 ? `<span class="p-stock" style="background:#F57F17">⚠${s}</span>`
+                         : "";
+    const tInfo = p.tailles&&p.tailles.length ? `<span class="p-tailles">${p.tailles.length} tailles</span>` : "";
+    const prix  = p.tailles&&p.tailles.length
+                  ? `${p.tailles[0].prix.toFixed(0)}~${p.tailles[p.tailles.length-1].prix.toFixed(0)}`
+                  : p.prix.toFixed(2);
+    const card  = document.createElement("div");
+    card.className = "prod-card";
+    card.style.background = bg;
+
+    const hasImg = p.image && p.image.startsWith('http');
+    const editBtn = {% if user.role=='gerant' %}`<button class="p-edit-btn" onclick="event.stopPropagation();ouvrirEditRapide('${encodeURIComponent(JSON.stringify(p))}','${cat}')">✏️</button>`{% else %}""{% endif %};
+
+    if(hasImg){
+      card.style.padding = "0";
+      card.style.overflow = "hidden";
+      card.innerHTML = `
+        ${sbadge}${editBtn}
+        <div style="width:100%;height:62px;overflow:hidden;flex-shrink:0;border-radius:10px 10px 0 0">
+          <img src="${p.image}" alt="${p.nom}" loading="lazy"
+            style="width:100%;height:100%;object-fit:cover;display:block"
+            onerror="this.parentElement.innerHTML='<div style=font-size:22px;text-align:center;line-height:62px;background:${bg}>${EMOJIS[cat]||"🛒"}</div>'">
+        </div>
+        <div style="padding:4px 6px 5px;display:flex;flex-direction:column;align-items:center;gap:1px;flex:1">
+          <div class="p-nom" style="font-size:10px;color:${txtColor};text-shadow:${txtShadow}">${p.nom}</div>
+          <div class="p-prix" style="color:${txtColor};text-shadow:${txtShadow}">${prix} MAD</div>
+          ${tInfo}
+        </div>`;
+    } else {
+      card.innerHTML = `${sbadge}${editBtn}<div class="p-emoji">${EMOJIS[cat]||"🛒"}</div><div class="p-nom" style="color:${txtColor};text-shadow:${txtShadow}">${p.nom}</div><div class="p-prix" style="color:${txtColor};text-shadow:${txtShadow}">${prix} MAD</div>${tInfo}`;
+    }
+    card.onclick = () => {
+      if(p.tailles && p.tailles.length) ouvrirTailles(p);
+      else ouvrirQteModal(p.nom, p.prix, p.couleur);
+    };
+    return card;
+}
+
+// ===== TAILLES =====
+function ouvrirTailles(p) {
+  // Collecter les prix déjà utilisés dans codes_barres pour les exclure
+  const prixVariantes = new Set((p.codes_barres||[]).map(cb => parseFloat(cb.prix||0)));
+
+  // Vraies tailles = ont un nom, un prix > 0, et leur prix n'est pas dans codes_barres
+  const vraisTailles = (p.tailles||[]).filter(t =>
+    t.nom &&
+    parseFloat(t.prix||0) > 0 &&
+    !prixVariantes.has(parseFloat(t.prix||0))
+  );
+
+  if(!vraisTailles.length){
+    ajouter(p.nom, p.prix, 1, p.nom, [{nom:"Standard", prix:p.prix}]);
+    return;
+  }
+
+  // Ajouter directement la 1ère taille (p1), garder les autres comme alternatives
+  const t0 = vraisTailles[0];
+  const alternatives = vraisTailles.map(t => ({nom:t.nom, prix:parseFloat(t.prix)}));
+  ajouter(`${p.nom} (${t0.nom})`, parseFloat(t0.prix), 1, p.nom, alternatives);
+}
+function fermerModal() { document.getElementById("modal-tailles").classList.remove("show"); }
+
+// ===== CHANGER PRIX (dernier article ajouté) =====
+function ouvrirChangerPrix(){
+  if(!panier.length){ toast("Panier vide","#C62828"); return; }
+  const idx = panier.length - 1;
+  const item = panier[idx];
+
+  if(!item._alternatives || item._alternatives.length < 2){
+    toast("Pas d'autre prix pour cet article","#F57F17");
+    return;
+  }
+
+  document.getElementById("modal-titre").textContent = item._nom_base || item.nom;
+  const btns = document.getElementById("modal-btns");
+  btns.innerHTML = "";
+  item._alternatives.forEach(alt => {
+    const b = document.createElement("button");
+    b.style.background = "#FF8C00";
+    const actif = Math.abs(alt.prix - item.prix) < 0.001;
+    b.textContent = `${alt.nom}  •  ${alt.prix.toFixed(2)} MAD` + (actif ? " ✓" : "");
+    if(actif) b.style.outline = "3px solid #69F0AE";
+    b.onclick = () => {
+      const base = item._nom_base || item.nom.split(" (")[0];
+      item.nom  = (alt.nom === "Standard") ? base : `${base} (${alt.nom})`;
+      item.prix = alt.prix;
+      fermerModal();
+      majPanier();
+      majCartBadge();
+      toast(`✅ ${item.nom} → ${alt.prix.toFixed(2)} MAD`,"#2E7D32");
+    };
+    btns.appendChild(b);
+  });
+  document.getElementById("modal-tailles").classList.add("show");
+}
+
+// ===== PANIER =====
+function ajouter(nom, prix, qte_par_pack=1, nom_base=null, alternatives=null) {
+  const idx = panier.findIndex(i=>i.nom===nom);
+  if(idx>=0) panier[idx].qte++;
+  else panier.push({nom, prix, qte:1, qte_par_pack: qte_par_pack||1, _nom_base: nom_base||nom, _alternatives: alternatives||null});
+  selIdx = panier.findIndex(i=>i.nom===nom);
+  saisie = "";
+  majSaisie();
+  majPanier();
+  majCartBadge();
+  toast(`✅ ${nom.length>20?nom.slice(0,20)+"…":nom}`, "#2E7D32");
+}
+
+function majPanier() {
+  let total = 0;
+  const html = panier.map((it,i) => {
+    const st = it.qte*it.prix; total+=st;
+    const sel = i===selIdx ? "sel-row":"";
+    return `<tr class="${sel}" onclick="selLigne(${i})">
+      <td>${it.qte}</td>
+      <td title="${it.nom}">${it.nom.length>18?it.nom.slice(0,18)+"…":it.nom}</td>
+      <td>${st.toFixed(2)}</td>
+      <td><button class="del-btn" onclick="event.stopPropagation();suppLigne(${i})">✖</button></td>
+    </tr>`;
+  }).join("");
+  ["panier-body","panier-body-m"].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=html;});
+  const t = total.toFixed(2)+" MAD";
+  ["total-ttc","total-ttc-m"].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=t;});
+  const mbb = document.getElementById("mbb-total");
+  if(mbb) mbb.textContent = t;
+}
+
+function selLigne(i) { selIdx=i; saisie=""; majSaisie(); majPanier(); }
+function suppLigne(i) { panier.splice(i,1); if(selIdx>=panier.length)selIdx=panier.length-1; majPanier(); majCartBadge(); }
+
+function majCartBadge() {
+  const nb = panier.reduce((s,i)=>s+i.qte,0);
+  const cnt= document.getElementById("cart-count");
+  if(cnt){ cnt.style.display=nb>0?"flex":"none"; cnt.textContent=nb; }
+}
+
+// ===== PAVÉ =====
+function pave(t) {
+  const auto = selIdx<0 && panier.length===1;
+  if(auto) selIdx=0;
+  if(t==="C") {
+    if(selIdx>=0&&selIdx<panier.length){panier.splice(selIdx,1);selIdx=-1;}
+    saisie=""; majSaisie(); majPanier(); majCartBadge(); return;
+  }
+  if(t==="⌫"){
+    saisie=saisie.slice(0,-1);
+  } else if(t===","){
+    // Une seule virgule autorisée, et pas en première position
+    if(!saisie.includes(",")) saisie = (saisie||"0") + ",";
+  } else {
+    saisie+=t;
+  }
+  majSaisie();
+  // Convertir la virgule en point pour le parsing, max 3 décimales
+  const n = parseFloat(saisie.replace(",", "."));
+  if(!isNaN(n) && n>0 && selIdx>=0 && selIdx<panier.length){
+    panier[selIdx].qte=n; majPanier();
+  }
+}
+function majSaisie(){
+  const v=saisie||"0";
+  ["saisie-num","saisie-num-m"].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=v;});
+}
+
+// ===== RECHERCHE LIVE (nom ou code-barres, tout le catalogue) =====
+let _rechercheTimeout = null;
+async function _rechercheLive(q){
+  const resDiv = document.getElementById("recherche-resultats");
+  clearTimeout(_rechercheTimeout);
+  q = q.trim();
+  if(q.length < 2){ resDiv.style.display="none"; resDiv.innerHTML=""; return; }
+
+  _rechercheTimeout = setTimeout(async () => {
+    const r = await fetch(`/api/produits/recherche?q=${encodeURIComponent(q)}`);
+    const results = await r.json();
+    if(!results.length){
+      resDiv.innerHTML = '<div style="padding:10px;color:#888;font-size:12px">Aucun résultat</div>';
+      resDiv.style.display = "block";
+      return;
+    }
+    resDiv.innerHTML = results.slice(0,30).map(p => {
+      const s = p.stock??0;
+      const col = s<=0?"#C62828":"#69F0AE";
+      return `<div onclick='_choisirResultat(${JSON.stringify(p).replace(/'/g,"&apos;")})'
+        style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;
+               border-bottom:1px solid #2A3340;cursor:pointer" 
+        onmouseover="this.style.background='#2A3340'" onmouseout="this.style.background='transparent'">
+        <div>
+          <div style="font-size:13px;color:#ECEFF1">${p.nom}</div>
+          <div style="font-size:10px;color:#78909C">${p.categorie} ${p.code_barre?'• '+p.code_barre:''}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:13px;font-weight:700;color:#FFB74D">${p.prix.toFixed(2)} MAD</div>
+          <div style="font-size:10px;color:${col}">Stock: ${s}</div>
+        </div>
+      </div>`;
+    }).join("");
+    resDiv.style.display = "block";
+  }, 250);
+}
+
+function _choisirResultat(p){
+  document.getElementById("recherche-resultats").style.display = "none";
+  document.getElementById("bc-input").value = "";
+  if(p.tailles && p.tailles.length) ouvrirTailles(p);
+  else ouvrirQteModal(p.nom, p.prix, p.couleur);
+}
+
+// Fermer les résultats si on clique ailleurs
+document.addEventListener("click", (e) => {
+  const resDiv = document.getElementById("recherche-resultats");
+  const input  = document.getElementById("bc-input");
+  if(resDiv && !resDiv.contains(e.target) && e.target !== input){
+    resDiv.style.display = "none";
+  }
+});
+
+// ===== CODE BARRE =====
+async function scanCode() {
+  const code=document.getElementById("bc-input").value.trim();
+  if(!code)return;
+  const r=await fetch("/api/scanner",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code})});
+  const d=await r.json();
+  const msg=document.getElementById("bc-msg");
+
+  if(d.ok){
+    {% if user.role=='gerant' %}
+    // Gérant : demander Vendre ou Modifier avant d'agir
+    ouvrirChoixScanGerant(d);
+    document.getElementById("bc-input").value="";
+    return;
+    {% else %}
+    _traiterScanProduit(d, msg);
+    {% endif %}
+  } else {
+    msg.style.color="#EF9A9A";
+    msg.textContent=d.msg;
+  }
+  document.getElementById("bc-input").value="";
+  setTimeout(()=>msg.textContent="",2500);
+}
+
+// ===== TRAITEMENT NORMAL D'UN SCAN (ajout au panier) =====
+function _traiterScanProduit(d, msg){
+  const p   = d.produit;
+  const qpp = parseInt(p.qte_par_pack)||1;
+  const nomBase = p._nom_base || p.nom.split(" (")[0];
+
+  if(d.taille || d.variante){
+    // Code d'une variante/pack ou taille unique → DIRECT, sans modal
+    ajouter(p.nom, p.prix, qpp, nomBase);
+    msg.style.color="#69F0AE";
+    msg.textContent=`✅ ${p.nom} — ${p.prix.toFixed(2)} MAD${qpp>1?` (×${qpp} stock)`:""}`;
+
+  } else if(d.taille_multiple){
+    // Plusieurs tailles pour ce code → ajoute la 1ère directement
+    ouvrirTailles(p);
+    msg.style.color="#69F0AE";
+    msg.textContent=`✅ ${p.nom}`;
+
+  } else if(p.tailles && p.tailles.length){
+    // Code principal avec tailles → ajoute la 1ère directement (changer via 🏷️)
+    ouvrirTailles(p);
+    msg.style.color="#69F0AE";
+    msg.textContent=`✅ ${p.nom}`;
+
+  } else {
+    // Produit simple
+    ajouter(p.nom, p.prix, 1, nomBase);
+    msg.style.color="#69F0AE";
+    msg.textContent=`✅ ${p.nom} — ${p.prix.toFixed(2)} MAD`;
+  }
+}
+
+// ===== CHOIX VENDRE / MODIFIER (gérant uniquement) =====
+function ouvrirChoixScanGerant(d){
+  const p = d.produit;
+  document.getElementById("modal-titre").textContent = `🔍 ${p.nom}`;
+  const btns = document.getElementById("modal-btns");
+  btns.innerHTML = "";
+
+  const bVendre = document.createElement("button");
+  bVendre.style.background = "#2E7D32";
+  bVendre.textContent = `🛒 Vendre — ${p.prix.toFixed(2)} MAD`;
+  bVendre.onclick = () => {
+    fermerModal();
+    const msg = document.getElementById("bc-msg");
+    _traiterScanProduit(d, msg);
+    setTimeout(()=>msg.textContent="",2500);
+  };
+  btns.appendChild(bVendre);
+
+  // "Modifier" → toujours sur le produit DE BASE (pas une variante/taille)
+  const nomBase = p._nom_base || p.nom;
+  const bModifier = document.createElement("button");
+  bModifier.style.background = "#5C6BC0";
+  bModifier.textContent = `✏️ Modifier "${nomBase}"`;
+  bModifier.onclick = async () => {
+    fermerModal();
+    const r = await fetch(`/api/produits/${encodeURIComponent(d.categorie||"")}`);
+    const prods = await r.json();
+    const base = prods.find(x => x.nom === nomBase) || p;
+    ouvrirEditRapide(encodeURIComponent(JSON.stringify(base)), d.categorie || "");
+  };
+  btns.appendChild(bModifier);
+
+  document.getElementById("modal-tailles").classList.add("show");
+}
+document.getElementById("bc-input").addEventListener("keydown",e=>{if(e.key==="Enter")scanCode();});
+
+// ===== ACTIONS =====
+async function enregistrerVente(){
+  if(!panier.length)return null;
+  const r=await fetch("/api/vente",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({panier})});
+  const d=await r.json();
+  if(d.ok){
+    sessionTotal+=d.total;
+    ["session-total","session-total-m"].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=sessionTotal.toFixed(2)+" MAD";});
+  }
+  return d;
+}
+
+function afficherTicket(d){
+  const ticket     = typeof d === "string" ? d : (d.ticket||"");
+  const nb_imp     = (typeof d === "object" && d.nb_imprimantes) ? d.nb_imprimantes : 0;
+  const impression = (typeof d === "object" && d.impression) ? d.impression : [];
+
+  if(nb_imp > 0){
+    // Imprimantes configurées → vérifier résultat
+    const ok   = impression.filter(i=>i.ok);
+    const fail = impression.filter(i=>!i.ok);
+    if(ok.length > 0){
+      // ✅ Impression OK → toast silencieux, pas de popup
+      let msg = `✅ Imprimé sur : ${ok.map(i=>i.imprimante).join(', ')}`;
+      if(fail.length) msg += `  ⚠️ Échec : ${fail.map(i=>i.imprimante).join(', ')}`;
+      toast(msg, "#2E7D32");
+      // Quand même afficher le ticket dans la page (sans bloquer)
+      if(ticket) _afficherTicketPage(ticket, false);
+    } else {
+      // ❌ Échec impression → afficher dans la page
+      toast("❌ Impression échouée — ticket affiché", "#C62828");
+      if(ticket) _afficherTicketPage(ticket, true);
+    }
+    return;
+  }
+  // Pas d'imprimante → afficher dans la page
+  if(ticket) _afficherTicketPage(ticket, true);
+}
+
+function _afficherTicketTexte(ticket){
+  if(ticket) _afficherTicketPage(ticket, true);
+}
+
+// Afficher bon de cuisine (sans popup)
+function _afficherBonCuisine(bon, tableNum){
+  _afficherTicketPage(bon, true, `🍳 Bon cuisine — Table ${tableNum}`);
+}
+
+function _afficherTicketPage(ticket, show=true, titre="🧾 Ticket"){
+  // Supprimer ancien overlay si existe
+  const existing = document.getElementById("ticket-print-overlay");
+  if(existing) existing.remove();
+  if(!show) return;  // Impression silencieuse
+
+  const div = document.createElement("div");
+  div.id = "ticket-print-overlay";
+  div.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px";
+  div.innerHTML = `
+    <div style="background:#fff;border-radius:14px;padding:0;max-width:400px;width:100%;max-height:90vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,.5)">
+      <div style="background:#1A237E;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-radius:14px 14px 0 0;flex-shrink:0">
+        <span style="font-weight:700;font-size:15px">${titre}</span>
+        <button onclick="document.getElementById('ticket-print-overlay').remove()" style="background:#C62828;color:#fff;border:none;border-radius:7px;padding:5px 12px;cursor:pointer;font-size:13px;font-weight:700">✖ Fermer</button>
+      </div>
+      <div style="overflow-y:auto;flex:1;padding:14px;background:#212121">
+        <pre id="ticket-text-overlay" style="font-family:'Courier New',monospace;font-size:12px;color:#E0E0E0;white-space:pre;margin:0;line-height:1.5">${ticket.replace(/</g,"&lt;")}</pre>
+      </div>
+      <div style="padding:10px;background:#ECEFF1;display:flex;gap:8px;flex-shrink:0">
+        <button onclick="_imprimerOverlay()" style="flex:2;padding:12px;background:#1565C0;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700">🖨️ Imprimer</button>
+        <button onclick="document.getElementById('ticket-print-overlay').remove()" style="flex:1;padding:12px;background:#546E7A;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700">✖</button>
+      </div>
+    </div>`;
+  document.body.appendChild(div);
+}
+
+// Conserver compatibilité
+function _ouvrirFenetreTicket(ticket){ _afficherTicketPage(ticket, true); }
+
+function _imprimerOverlay(){
+  const el = document.getElementById("ticket-text-overlay");
+  if(!el) return;
+  const contenu = el.innerText || el.textContent;
+  // Créer une page d'impression cachée
+  const iframe = document.createElement("iframe");
+  iframe.style.cssText = "position:fixed;top:-9999px;left:-9999px;width:400px;height:600px;border:none";
+  document.body.appendChild(iframe);
+  const doc = iframe.contentDocument || iframe.contentWindow.document;
+  doc.write('<!DOCTYPE html>\x3chtml\x3e\x3chead\x3e\x3cmeta charset="UTF-8"\x3e'
+    +'<style>body{font-family:Courier New,monospace;font-size:12px;padding:10px;white-space:pre;margin:0;line-height:1.4}'
+    +'@page{margin:5mm}\x3c/style\x3e\x3c/head\x3e'
+    +'\x3cbody\x3e'+contenu.replace(/</g,"&lt;")+'\x3c/body\x3e\x3c/html\x3e');
+  doc.close();
+  setTimeout(()=>{
+    try{ iframe.contentWindow.print(); } catch(e){ window.print(); }
+    setTimeout(()=>{ if(iframe.parentNode) iframe.parentNode.removeChild(iframe); }, 2000);
+  }, 300);
+}
+
+async function imprimerTicket(){
+  const d=await enregistrerVente(); if(!d||!d.ok)return;
+  afficherTicket(d);
+  panier=[];selIdx=-1;saisie=""; majSaisie(); majPanier(); majCartBadge(); fermerPanierMobile();
+}
+
+async function ticketEtSortir(){
+  const d=await enregistrerVente(); if(!d||!d.ok)return;
+  afficherTicket(d);
+  panier=[];selIdx=-1;saisie=""; majSaisie(); majPanier(); majCartBadge(); fermerPanierMobile();
+  setTimeout(()=>location.href="/logout",800);
+}
+
+function annuler(){panier=[];selIdx=-1;saisie=""; majSaisie(); majPanier(); majCartBadge();}
+
+function razCaisse(){
+  if(!confirm("Remettre la caisse à zéro ?"))return;
+  annuler(); sessionTotal=0;
+  ["session-total","session-total-m"].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent="0.00 MAD";});
+}
+
+// ===== PAIEMENT =====
+let _modePayment = "especes";
+let _tableActive = "";
+
+function ouvrirPaiement(){
+  if(!panier.length){ toast("Panier vide","#C62828"); return; }
+  const total = panier.reduce((s,i)=>s+i.prix*i.qte,0);
+  document.getElementById("pay-total-disp").textContent = total.toFixed(2)+" MAD";
+  document.getElementById("pay-especes").value  = "";
+  document.getElementById("pay-rendu").style.display = "none";
+  // Pré-remplir le numéro de table si une table est active
+  const inp = document.getElementById("pay-table");
+  inp.value = _tableActive || "";
+  inp.readOnly = !!_tableActive;
+  inp.style.background = _tableActive ? "#E8F5E9" : "";
+  choisirMode("especes");
+  document.getElementById("pay-modal").classList.add("show");
+}
+function fermerPaiement(){ document.getElementById("pay-modal").classList.remove("show"); }
+
+// Détecter si PC ou mobile
+let _isPC = true;  // par défaut PC
+fetch("/api/user/device_type").then(r=>r.json()).then(d=>{
+  _isPC = !d.mobile;
+  // Masquer TPE sur mobile
+  const btnTpe = document.getElementById("pm-tpe");
+  if(btnTpe && d.mobile){
+    btnTpe.style.display = "none";
+    btnTpe.disabled = true;
+  }
+});
+
+function choisirMode(mode){
+  _modePayment = mode;
+  ["especes","tpe","mixte","cheque","credit","livreur"].forEach(m=>{
+    const el = document.getElementById("pm-"+m);
+    if(el) el.classList.toggle("selected", m===mode);
+  });
+  document.getElementById("zone-especes").style.display = mode==="especes" ? "block" : "none";
+  document.getElementById("zone-mixte").style.display   = mode==="mixte"   ? "block" : "none";
+  document.getElementById("zone-credit").style.display  = mode==="credit"  ? "block" : "none";
+  document.getElementById("zone-livreur").style.display = mode==="livreur" ? "block" : "none";
+  if(mode === "credit") _deselectionnerClientCredit();
+  if(mode === "livreur") _chargerListeLivreurs();
+}
+
+// ===== SÉLECTION LIVREUR (mode "Charger camionnette") =====
+let _livreursChargesDansListe = false;
+async function _chargerListeLivreurs(){
+  if(_livreursChargesDansListe) return;
+  const sel = document.getElementById("pay-livreur-select");
+  try{
+    const r = await fetch("/api/livreurs/liste");
+    const d = await r.json();
+    const livreurs = d.livreurs || [];
+    if(!livreurs.length){
+      sel.innerHTML = '<option value="">Aucun livreur configuré</option>';
+      return;
+    }
+    sel.innerHTML = livreurs.map(l=>`<option value="${l.login}">${l.nom}</option>`).join("");
+    _livreursChargesDansListe = true;
+  }catch(e){
+    sel.innerHTML = '<option value="">Erreur de chargement</option>';
+  }
+}
+
+// ===== SÉLECTION CLIENT (mode crédit) =====
+let _clientCreditSelectionne = null;
+
+async function _rechercheClientCredit(q){
+  const zone = document.getElementById("pay-credit-resultats");
+  q = q.trim();
+  if(!q){ zone.style.display="none"; zone.innerHTML=""; return; }
+  const r = await fetch("/api/clients");
+  const clients = await r.json();
+  const ql = q.toLowerCase();
+  const matches = clients.filter(c =>
+    c.nom.toLowerCase().includes(ql) || (c.telephone||"").includes(q)
+  ).slice(0, 8);
+
+  if(!matches.length){
+    zone.style.display="block";
+    zone.innerHTML = `<div style="padding:10px;font-size:12px;color:#888">Aucun client trouvé.
+      <button onclick="_creerClientRapide('${q.replace(/'/g,"\\'")}')" style="margin-left:6px;background:#1565C0;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer">➕ Créer "${q}"</button>
+    </div>`;
+    return;
+  }
+  zone.style.display="block";
+  zone.innerHTML = matches.map(c => `
+    <div onclick='_choisirClientCredit(${JSON.stringify(c).replace(/'/g,"&apos;")})' style="padding:8px 10px;border-bottom:1px solid #eee;cursor:pointer">
+      <b>${c.nom}</b> ${c.telephone?`— ${c.telephone}`:""}
+      ${c.solde_du>0?`<span style="color:#C62828;font-size:11px;font-weight:bold"> (doit ${c.solde_du.toFixed(2)} MAD)</span>`:""}
+      ${c.solde_du<0?`<span style="color:#1565C0;font-size:11px;font-weight:bold"> (avoir ${(-c.solde_du).toFixed(2)} MAD)</span>`:""}
+    </div>
+  `).join("");
+}
+
+async function _creerClientRapide(nom){
+  const r = await fetch("/api/clients/ajouter", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({nom})
+  });
+  const d = await r.json();
+  if(d.ok) _choisirClientCredit(d.client);
+  else toast("❌ "+(d.msg||"Erreur"), "#C62828");
+}
+
+function _choisirClientCredit(c){
+  _clientCreditSelectionne = c;
+  document.getElementById("pay-credit-search").value = "";
+  document.getElementById("pay-credit-resultats").style.display = "none";
+  document.getElementById("pay-credit-resultats").innerHTML = "";
+  document.getElementById("pay-credit-selectionne").style.display = "block";
+  document.getElementById("pay-credit-nom").textContent = c.nom;
+  const ligne = document.getElementById("pay-credit-solde-ligne");
+  if(c.solde_du < 0){
+    ligne.innerHTML = `Avoir en sa faveur : <b style="color:#1565C0">${(-c.solde_du).toFixed(2)}</b> MAD (sera déduit de cette vente)`;
+  } else {
+    ligne.innerHTML = `Solde dû actuel : <b id="pay-credit-solde">${c.solde_du.toFixed(2)}</b> MAD`;
+  }
+}
+
+function _deselectionnerClientCredit(){
+  _clientCreditSelectionne = null;
+  document.getElementById("pay-credit-selectionne").style.display = "none";
+  document.getElementById("pay-credit-search").value = "";
+  document.getElementById("pay-credit-resultats").style.display = "none";
+}
+
+// ===== TPE =====
+let _tpeResolve = null;
+let _tpePending = false;
+
+async function lancerTPE(montant){
+  return new Promise((resolve)=>{
+    _tpeResolve = resolve;
+    _tpePending = true;
+    document.getElementById("tpe-montant").textContent = montant.toFixed(2)+" MAD";
+    document.getElementById("tpe-status").textContent  = "Présentez votre carte au terminal…";
+    document.getElementById("tpe-icon").textContent    = "💳";
+    document.getElementById("tpe-ok-btn").style.display = "none";
+    document.getElementById("tpe-modal").classList.add("show");
+
+    // Contacter le TPE
+    fetch("/api/tpe/transaction",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({montant})
+    }).then(r=>r.json()).then(d=>{
+      if(!_tpePending) return;
+      if(d.ok){
+        document.getElementById("tpe-icon").textContent   = "✅";
+        document.getElementById("tpe-status").textContent = d.msg || "Paiement accepté !";
+        document.getElementById("tpe-status").style.color = "#2E7D32";
+        setTimeout(()=>{ if(_tpePending){ _tpePending=false; resolve(true); document.getElementById("tpe-modal").classList.remove("show"); } }, 1500);
+      } else if(d.simule){
+        // Mode simulé (pas d'IP configurée) → bouton de confirmation manuelle
+        document.getElementById("tpe-status").textContent = "⚠️ Mode simulation — confirmez manuellement";
+        document.getElementById("tpe-ok-btn").style.display = "block";
+      } else {
+        document.getElementById("tpe-icon").textContent   = "❌";
+        document.getElementById("tpe-status").textContent = d.msg || "Paiement refusé";
+        document.getElementById("tpe-status").style.color = "#C62828";
+        document.getElementById("tpe-ok-btn").style.display = "none";
+        document.getElementById("tpe-cancel-btn").textContent = "✖ Fermer";
+        setTimeout(()=>{ if(_tpePending){ _tpePending=false; resolve(false); document.getElementById("tpe-modal").classList.remove("show"); } }, 3000);
+      }
+    }).catch(()=>{
+      if(_tpePending){
+        document.getElementById("tpe-status").textContent = "TPE non joignable — confirmez manuellement";
+        document.getElementById("tpe-ok-btn").style.display = "block";
+      }
+    });
+  });
+}
+
+function tpeValide(){
+  _tpePending = false;
+  document.getElementById("tpe-modal").classList.remove("show");
+  if(_tpeResolve){ _tpeResolve(true); _tpeResolve=null; }
+}
+function tpeAnnuler(){
+  _tpePending = false;
+  fetch("/api/tpe/annuler",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+  document.getElementById("tpe-modal").classList.remove("show");
+  if(_tpeResolve){ _tpeResolve(false); _tpeResolve=null; }
+}
+
+function calcRendu(){
+  const total = panier.reduce((s,i)=>s+i.prix*i.qte,0);
+  const remis = parseFloat(document.getElementById("pay-especes").value)||0;
+  const rendu = remis - total;
+  const div   = document.getElementById("pay-rendu");
+  div.style.display   = remis > 0 ? "block" : "none";
+  div.textContent     = `Rendu monnaie : ${Math.max(0,rendu).toFixed(2)} MAD`;
+  div.style.background= rendu >= 0 ? "#E8F5E9" : "#FFEBEE";
+  div.style.color     = rendu >= 0 ? "#2E7D32" : "#C62828";
+}
+
+function calcMixte(){
+  const total = panier.reduce((s,i)=>s+i.prix*i.qte,0);
+  const tpe   = parseFloat(document.getElementById("pay-tpe-montant").value)||0;
+  const reste = Math.max(0, total - tpe);
+  document.getElementById("pay-reste-especes").textContent = `Reste en espèces : ${reste.toFixed(2)} MAD`;
+  document.getElementById("pay-esp-montant").value = reste.toFixed(2);
+}
+
+async function validerPaiement(){
+  if(!panier.length){ toast("Panier vide","#C62828"); return; }
+
+  const tableNum = document.getElementById("pay-table").value.trim();
+  const total    = panier.reduce((s,i)=>s+i.prix*i.qte,0);
+  const montantEsp = parseFloat(document.getElementById("pay-especes").value)||0;
+  const montantTpe = _modePayment==="mixte"
+    ? parseFloat(document.getElementById("pay-tpe-montant").value)||0
+    : _modePayment==="tpe" ? total : 0;
+  const montantEspMixte = _modePayment==="mixte"
+    ? parseFloat(document.getElementById("pay-esp-montant").value)||0 : 0;
+
+  if(tableNum){
+    // === MODE TABLE : Enregistrer les articles + envoyer en cuisine ===
+    const r=await fetch("/api/table/ajouter_article",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        table_num: tableNum,
+        articles:  panier.map(i=>({nom:i.nom,prix:i.prix,qte:i.qte,note:i.note||""}))
+      })
+    });
+    const d=await r.json();
+
+    fermerPaiement();
+    panier=[];selIdx=-1;saisie=""; majSaisie(); majPanier(); majCartBadge(); fermerPanierMobile();
+
+    if(d.ok){
+      // Mettre à jour le chiffre d'affaires du vendeur immédiatement
+      const total_cmd = d.vente ? d.vente.total : 0;
+      sessionTotal += total_cmd;
+      ["session-total","session-total-m"].forEach(id=>{
+        const el=document.getElementById(id);
+        if(el) el.textContent=sessionTotal.toFixed(2)+" MAD";
+      });
+
+      // Bon de cuisine : silencieux si imprimante, sinon affichage
+      if(d.nb_imp_cuisine > 0){
+        toast(`✅ Table ${tableNum} — ${total_cmd.toFixed(2)} MAD — Bon cuisine imprimé 🖨️`,"#2E7D32");
+      } else {
+        toast(`✅ Table ${tableNum} — ${total_cmd.toFixed(2)} MAD comptabilisé`,"#2E7D32");
+        _afficherBonCuisine(d.bon_cuisine, tableNum);
+      }
+    }
+    return;
+  }
+
+  // === VENTE DIRECTE (sans table) ===
+  // Vente à crédit : un client doit être sélectionné
+  if(_modePayment === "credit" && !_clientCreditSelectionne){
+    toast("⚠️ Sélectionnez un client pour la vente à crédit","#E65100");
+    return;
+  }
+
+  // Chargement camionnette : un livreur doit être sélectionné
+  let livreurLogin = "";
+  if(_modePayment === "livreur"){
+    livreurLogin = document.getElementById("pay-livreur-select").value;
+    if(!livreurLogin){
+      toast("⚠️ Sélectionnez un livreur pour charger sa camionnette","#E65100");
+      return;
+    }
+  }
+
+  // Si paiement TPE → attendre la validation du terminal
+  if(_modePayment === "tpe" || _modePayment === "mixte"){
+    fermerPaiement();  // Fermer le modal paiement
+    const totalTPE = _modePayment==="mixte" ? montantTpe : total;
+    toast("⏳ En attente du TPE…","#1565C0");
+    const tpeOk = await lancerTPE(totalTPE);
+    if(!tpeOk){
+      toast("❌ Paiement TPE annulé ou refusé — ticket non émis","#C62828");
+      return;  // PAS de ticket si TPE refusé
+    }
+  }
+
+  const body={
+    panier,
+    mode_paiement:   _modePayment,
+    table_num:       "",
+    montant_especes: _modePayment==="especes" ? montantEsp : montantEspMixte,
+    montant_tpe:     montantTpe,
+    client_id:       _modePayment==="credit" ? _clientCreditSelectionne.id : "",
+    livreur_login:   livreurLogin,
+  };
+  const d=await enregistrerVenteAvec(body);
+  if(!d){ toast("❌ Erreur lors de la vente","#C62828"); return; }
+  if(!d.ok){ toast("❌ "+(d.msg||"Erreur"), "#C62828"); return; }
+  if(_modePayment !== "tpe" && _modePayment !== "mixte") fermerPaiement();
+  if(_modePayment === "credit"){
+    toast(`✅ Vente à crédit enregistrée pour ${_clientCreditSelectionne.nom}`,"#2E7D32");
+  }
+  if(_modePayment === "livreur"){
+    const nomLivreur = document.getElementById("pay-livreur-select").selectedOptions[0]?.textContent || "";
+    toast(`✅ Camionnette de ${nomLivreur} chargée — ${total.toFixed(2)} MAD`,"#2E7D32");
+  }
+  afficherTicket(d);
+
+  // ✅ Envoi automatique en cuisine
+  const _articles_cuisine = panier.map(i=>({nom:i.nom,qte:i.qte,note:i.note||""}));
+  panier=[];selIdx=-1;saisie=""; majSaisie(); majPanier(); majCartBadge(); fermerPanierMobile();
+  fetch("/api/cuisine/envoyer",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({articles:_articles_cuisine, note:"", table:""})
+  }).catch(()=>{});
+}
+
+async function enregistrerVente(){
+  if(!panier.length) return null;
+  return enregistrerVenteAvec({panier, mode_paiement:"especes"});
+}
+async function enregistrerVenteAvec(body){
+  const r=await fetch("/api/vente",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d=await r.json();
+  if(d.ok){
+    sessionTotal+=d.total;
+    ["session-total","session-total-m"].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=sessionTotal.toFixed(2)+" MAD";});
+  }
+  return d;
+}
+
+// ===== TABLES =====
+let _tableModePayment = "especes";
+let _tableDetailNum   = "";
+let _tableDetailData  = null;
+
+async function ouvrirTables(){
+  await chargerListeTables();
+  document.getElementById("tables-view-liste").style.display = "block";
+  document.getElementById("tables-view-detail").style.display = "none";
+  document.getElementById("tables-modal").classList.add("show");
+}
+function fermerTables(){ document.getElementById("tables-modal").classList.remove("show"); }
+
+async function chargerListeTables(){
+  const r      = await fetch("/api/tables");
+  const tables = await r.json();
+  const grid   = document.getElementById("tables-grid");
+  const entries= Object.entries(tables);
+  if(!entries.length){
+    grid.innerHTML='<p style="color:#888;text-align:center;padding:20px;grid-column:1/-1">Aucune table. Créez-en ci-dessous.</p>';
+    return;
+  }
+  grid.innerHTML = entries.map(([num,t])=>{
+    const isActive = num===_tableActive;
+    const nb   = (t.articles||[]).length;
+    const total= (t.articles||[]).reduce((s,a)=>s+a.prix*a.qte,0);
+    const cls  = isActive ? "table-btn table-active"
+               : t.statut==="occupee" ? "table-btn table-occupee"
+               : "table-btn table-libre";
+    const info = t.statut==="occupee"
+      ? `${nb} art.\n${total.toFixed(2)} MAD\n${t.heure_ouverture||""}`
+      : "Libre";
+    return `<div class="${cls}" onclick="voirDetailTable('${num}')">
+      <div style="font-size:14px;font-weight:800">T${num}</div>
+      <div class="table-info" style="white-space:pre">${info}</div>
+    </div>`;
+  }).join("");
+}
+
+async function voirDetailTable(num){
+  _tableDetailNum = num;
+  const r      = await fetch("/api/tables");
+  const tables = await r.json();
+  const t      = tables[num] || {statut:"libre",articles:[],heure_ouverture:""};
+  _tableDetailData = t;
+
+  // Afficher le détail
+  document.getElementById("tables-view-liste").style.display = "none";
+  document.getElementById("tables-view-detail").style.display = "block";
+  document.getElementById("detail-titre").textContent = `🪑 Table ${num}`;
+  document.getElementById("detail-heure").textContent = t.heure_ouverture ? `Ouvert à ${t.heure_ouverture}` : "";
+
+  const articles = t.articles || [];
+  const total    = articles.reduce((s,a)=>s+a.prix*a.qte, 0);
+
+  if(!articles.length){
+    document.getElementById("detail-articles").innerHTML =
+      '<p style="text-align:center;color:#888;padding:12px">Table vide</p>';
+  } else {
+    document.getElementById("detail-articles").innerHTML = articles.map(a=>`
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee;font-size:13px">
+        <span style="font-weight:bold">${a.nom}</span>
+        <div style="display:flex;gap:10px;align-items:center">
+          <span style="color:#546E7A">x${a.qte}</span>
+          <span style="font-weight:700;color:#1A237E">${(a.prix*a.qte).toFixed(2)} MAD</span>
+        </div>
+      </div>`).join("");
+  }
+  document.getElementById("detail-total").textContent = total.toFixed(2)+" MAD";
+
+  // Pré-remplir le mode paiement
+  choisirModeTable("especes");
+  document.getElementById("detail-esp").value = "";
+  document.getElementById("detail-rendu").style.display = "none";
+
+  // Désactiver bouton addition si table vide
+  document.getElementById("btn-addition").disabled = articles.length === 0;
+  document.getElementById("btn-addition").style.opacity = articles.length ? "1" : "0.5";
+}
+
+function retourListeTables(){
+  document.getElementById("tables-view-liste").style.display = "block";
+  document.getElementById("tables-view-detail").style.display = "none";
+  chargerListeTables();
+}
+
+function choisirModeTable(mode){
+  _tableModePayment = mode;
+  ["especes","tpe","mixte","cheque"].forEach(m=>{
+    const el=document.getElementById("tpm-"+m);
+    if(el) el.classList.toggle("selected", m===mode);
+  });
+  document.getElementById("detail-zone-esp").style.display   = mode==="especes"?"block":"none";
+  document.getElementById("detail-zone-mixte").style.display = mode==="mixte"?"block":"none";
+}
+
+function calcRenduTable(){
+  const articles = _tableDetailData?.articles || [];
+  const total    = articles.reduce((s,a)=>s+a.prix*a.qte,0);
+  const remis    = parseFloat(document.getElementById("detail-esp").value)||0;
+  const rendu    = remis - total;
+  const div      = document.getElementById("detail-rendu");
+  div.style.display = remis>0?"block":"none";
+  div.textContent   = `Rendu : ${Math.max(0,rendu).toFixed(2)} MAD`;
+  div.style.background = rendu>=0?"#E8F5E9":"#FFEBEE";
+  div.style.color      = rendu>=0?"#2E7D32":"#C62828";
+}
+
+function calcMixteTable(){
+  const articles = _tableDetailData?.articles || [];
+  const total    = articles.reduce((s,a)=>s+a.prix*a.qte,0);
+  const tpe      = parseFloat(document.getElementById("detail-tpe").value)||0;
+  const reste    = Math.max(0,total-tpe);
+  document.getElementById("detail-reste").textContent = `Reste espèces : ${reste.toFixed(2)} MAD`;
+  document.getElementById("detail-esp2").value        = reste.toFixed(2);
+}
+
+async function imprimerAdditionTable(){
+  if(!_tableDetailNum) return;
+  const articles = _tableDetailData?.articles || [];
+  if(!articles.length){ toast("Table vide","#C62828"); return; }
+
+  const total    = articles.reduce((s,a)=>s+a.prix*a.qte,0);
+  const montantEsp = parseFloat(document.getElementById("detail-esp").value)||0;
+  const montantTpe = _tableModePayment==="mixte"
+    ? parseFloat(document.getElementById("detail-tpe").value)||0
+    : _tableModePayment==="tpe" ? total : 0;
+  const montantEspMixte = _tableModePayment==="mixte"
+    ? parseFloat(document.getElementById("detail-esp2").value)||0 : 0;
+
+  // Si TPE → attendre validation
+  if(_tableModePayment === "tpe" || _tableModePayment === "mixte"){
+    fermerTables();
+    const totalTPE = _tableModePayment==="mixte"
+      ? parseFloat(document.getElementById("detail-tpe").value)||0 : total;
+    toast("⏳ En attente du TPE…","#1565C0");
+    const tpeOk = await lancerTPE(totalTPE);
+    if(!tpeOk){
+      toast("❌ Paiement TPE annulé — addition non émise","#C62828");
+      return;
+    }
+    ouvrirTables();
+    await voirDetailTable(_tableDetailNum);
+  }
+
+  document.getElementById("btn-addition").textContent="⏳ Encaissement…";
+  document.getElementById("btn-addition").disabled=true;
+
+  const r = await fetch("/api/table/addition",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      table_num:       _tableDetailNum,
+      mode_paiement:   _tableModePayment,
+      montant_especes: _tableModePayment==="especes" ? montantEsp : montantEspMixte,
+      montant_tpe:     montantTpe,
+    })
+  });
+  const d = await r.json();
+
+  document.getElementById("btn-addition").textContent="🖨️ IMPRIMER L'ADDITION & ENCAISSER";
+  document.getElementById("btn-addition").disabled=false;
+
+  if(d.ok){
+    fermerTables();
+    // Affichage intelligent : silencieux si imprimante configurée, écran sinon
+    afficherTicket(d);
+    sessionTotal+=d.total;
+    ["session-total","session-total-m"].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=sessionTotal.toFixed(2)+" MAD";});
+    if(_tableActive===_tableDetailNum){
+      _tableActive="";
+      document.getElementById("btn-table").style.background="#1565C0";
+      document.getElementById("btn-table").textContent="🪑 Tables";
+      panier=[];selIdx=-1;saisie=""; majSaisie(); majPanier(); majCartBadge();
+    }
+    toast(`✅ Table ${_tableDetailNum} — ${d.total.toFixed(2)} MAD encaissé`,"#2E7D32");
+  } else {
+    toast("❌ "+(d.msg||"Erreur"),"#C62828");
+  }
+}
+
+function ajouterArticlesTable(){
+  // Revenir à la caisse avec la table sélectionnée
+  _tableActive = _tableDetailNum;
+  document.getElementById("btn-table").textContent=`🪑 T${_tableDetailNum}`;
+  document.getElementById("btn-table").style.background="#E65100";
+  fermerTables();
+  toast(`🪑 Table ${_tableDetailNum} active — ajoutez vos articles puis cliquez PAYER`,"#E65100");
+}
+
+async function viderTableConfirm(){
+  if(!confirm(`Vider la table ${_tableDetailNum} ? (sans encaisser)`)) return;
+  await fetch("/api/table/vider",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({table_num:_tableDetailNum})});
+  if(_tableActive===_tableDetailNum){
+    _tableActive="";
+    document.getElementById("btn-table").style.background="#1565C0";
+    document.getElementById("btn-table").textContent="🪑 Tables";
+    panier=[];selIdx=-1;saisie=""; majSaisie(); majPanier(); majCartBadge();
+  }
+  toast(`🗑 Table ${_tableDetailNum} vidée`,"#546E7A");
+  retourListeTables();
+}
+
+async function creerTable(){
+  const nom=document.getElementById("new-table-input").value.trim();
+  if(!nom) return;
+  await fetch("/api/table/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({tables:[nom]})});
+  document.getElementById("new-table-input").value="";
+  chargerListeTables();
+}
+
+document.getElementById("pay-modal").addEventListener("click",function(e){if(e.target===this)fermerPaiement();});
+document.getElementById("tables-modal").addEventListener("click",function(e){if(e.target===this)fermerTables();});
+
+// ===== TICKET PRINT =====
+async function imprimerTicket(){
+  ouvrirPaiement();
+}
+async function ticketEtSortir(){
+  ouvrirPaiement();
+}
+
+function voirRecette(){ ouvrirModalRecette(); }
+
+async function ouvrirModalRecette(){
+  // Charger les stats depuis le serveur
+  const today = new Date().toISOString().split("T")[0];
+  const r = await fetch(`/api/mes_stats?debut=${today}&fin=${today}`);
+  const d = await r.json();
+
+  const panierTotal = panier.reduce((s,i)=>s+i.prix*i.qte, 0);
+
+  const modal = document.getElementById("recette-modal");
+  document.getElementById("rm-session").textContent   = sessionTotal.toFixed(2)+" MAD";
+  document.getElementById("rm-panier").textContent    = panierTotal.toFixed(2)+" MAD";
+  document.getElementById("rm-aujourdhui").textContent= d.total.toFixed(2)+" MAD";
+  document.getElementById("rm-nb").textContent        = d.nb+" vente(s)";
+  document.getElementById("rm-moy").textContent       = d.moyenne.toFixed(2)+" MAD";
+
+  const rep = d.repartition || {especes:0,tpe:0,cheque:0,credit:0};
+  document.getElementById("rm-rep-especes").textContent = rep.especes.toFixed(2);
+  document.getElementById("rm-rep-tpe").textContent     = rep.tpe.toFixed(2);
+  document.getElementById("rm-rep-cheque").textContent  = rep.cheque.toFixed(2);
+  document.getElementById("rm-rep-credit").textContent  = rep.credit.toFixed(2);
+
+  // Dernières ventes
+  const modesIcones = {"especes":"💵","tpe":"💳","mixte":"💵+💳","cheque":"📄","credit":"🤝","table":"🪑"};
+  const tbody = document.getElementById("rm-ventes");
+  tbody.innerHTML = d.ventes.slice(0,10).map(v=>`
+    <tr>
+      <td style="padding:6px 4px;border-bottom:1px solid #333;color:#B0BEC5;font-family:monospace">${v.heure}</td>
+      <td style="padding:6px 4px;border-bottom:1px solid #333">${v.articles.reduce((s,a)=>s+a.qte,0)} art.</td>
+      <td style="padding:6px 4px;border-bottom:1px solid #333;text-align:center">${modesIcones[v.mode_paiement||"especes"]||"💵"}</td>
+      <td style="padding:6px 4px;border-bottom:1px solid #333;color:#69F0AE;font-weight:700">${v.total.toFixed(2)} MAD</td>
+    </tr>`).join("") || '<tr><td colspan="4" style="text-align:center;padding:12px;color:#546E7A">Aucune vente aujourd\'hui</td></tr>';
+
+  modal.classList.add("show");
+}
+function fermerRecette(){ document.getElementById("recette-modal").classList.remove("show"); }
+
+// ===== MOBILE PANIER =====
+function ouvrirPanierMobile(){ document.getElementById("mobile-cart").classList.add("open"); }
+function fermerPanierMobile(){ document.getElementById("mobile-cart").classList.remove("open"); }
+
+// ===== TOAST =====
+function toast(msg,bg="#2E7D32"){
+  const t=document.getElementById("toast");
+  t.textContent=msg; t.style.background=bg; t.style.display="block";
+  setTimeout(()=>t.style.display="none",1800);
+}
+
+// ===== MODAL QUANTITÉ =====
+let _qteProd = null;  // {nom, prix}
+let _qteVal  = "";
+
+function ouvrirQteModal(nom, prix, couleur) {
+  _qteProd = {nom, prix};
+  _qteVal  = "";
+  document.getElementById("qte-prod-nom").textContent = nom;
+  document.getElementById("qte-prod-prix").textContent = prix.toFixed(2) + " MAD";
+  document.getElementById("qte-display").textContent = "1";
+  document.getElementById("qte-note").value = "";
+  document.getElementById("qte-modal").classList.add("show");
+  // Couleur de fond de la modal selon le produit
+  document.querySelector(".qte-box").style.borderTop = "4px solid "+(couleur||"#FF8C00");
+}
+
+function qteAnnuler() {
+  document.getElementById("qte-modal").classList.remove("show");
+  _qteProd = null; _qteVal = "";
+}
+
+function qtePave(t) {
+  if (t === "C" || t === "⌫") {
+    _qteVal = _qteVal.slice(0,-1);
+  } else if (t === ",") {
+    if (!_qteVal.includes(",")) _qteVal = (_qteVal || "0") + ",";
+  } else {
+    if (_qteVal.length < 6) _qteVal += t;
+  }
+  document.getElementById("qte-display").textContent = _qteVal || "1";
+}
+
+function _qteValeur(){
+  const n = parseFloat((_qteVal||"1").replace(",", "."));
+  return (!isNaN(n) && n > 0) ? n : 1;
+}
+
+function qteValider() {
+  if (!_qteProd) return;
+  const qte  = _qteValeur();
+  const note = document.getElementById("qte-note").value.trim();
+  // Ajouter au panier avec la quantité choisie
+  const idx = panier.findIndex(i=>i.nom===_qteProd.nom);
+  if (idx >= 0) panier[idx].qte += qte;
+  else panier.push({nom:_qteProd.nom, prix:_qteProd.prix, qte, note});
+  selIdx = panier.findIndex(i=>i.nom===_qteProd.nom);
+  saisie = ""; majSaisie(); majPanier(); majCartBadge();
+  toast(`✅ ${qte}x ${_qteProd.nom}`, "#2E7D32");
+  qteAnnuler();
+}
+
+async function qteEnvoyerCuisine() {
+  if (!_qteProd) return;
+  const qte  = _qteValeur();
+  const note = document.getElementById("qte-note").value.trim();
+  // Ajouter au panier ET envoyer à la cuisine
+  const idx = panier.findIndex(i=>i.nom===_qteProd.nom);
+  if (idx >= 0) panier[idx].qte += qte;
+  else panier.push({nom:_qteProd.nom, prix:_qteProd.prix, qte, note});
+  selIdx = panier.findIndex(i=>i.nom===_qteProd.nom);
+  majPanier(); majCartBadge();
+  // Envoyer à la cuisine
+  const articles = [{nom:_qteProd.nom, qte, note}];
+  await fetch("/api/cuisine/envoyer",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({articles, note:"", table:""})
+  });
+  toast(`🍳 Envoyé en cuisine : ${qte}x ${_qteProd.nom}`, "#6A1B9A");
+  qteAnnuler();
+}
+
+// Fermer modal recette en cliquant dehors
+document.getElementById("recette-modal").addEventListener("click", function(e){
+  if(e.target === this) fermerRecette();
+});
+
+// Fermer modal en cliquant dehors
+document.getElementById("qte-modal").addEventListener("click", function(e){
+  if(e.target === this) qteAnnuler();
+});
+
+// Bouton envoyer tout le panier en cuisine
+async function envoyerPanierCuisine() {
+  if (!panier.length) { toast("Panier vide", "#C62828"); return; }
+  const articles = panier.map(i=>({nom:i.nom, qte:i.qte, note:i.note||""}));
+  const r = await fetch("/api/cuisine/envoyer",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({articles, note:"", table:""})
+  });
+  const d = await r.json();
+  if(d.ok) toast("🍳 Panier envoyé en cuisine !", "#6A1B9A");
+}
+
+// ===== INIT =====
+// ===== RECHERCHE CATÉGORIES =====
+function _filtrerCategories(val){
+  const q = val.toLowerCase().trim();
+  document.querySelectorAll(".cat-btn[data-cat]").forEach(btn => {
+    const nom = btn.dataset.cat.toLowerCase();
+    btn.style.display = (!q || nom.includes(q)) ? "" : "none";
+  });
+}
+
+// ===== CATÉGORIE PAR DÉFAUT (stockée localement par appareil) =====
+const CAT_DEFAUT_KEY = "glunch_cat_defaut";
+
+function ouvrirCatDefautModal(){
+  const actuelle = localStorage.getItem(CAT_DEFAUT_KEY) || cats[0];
+  const btns = document.getElementById("cat-defaut-btns");
+  btns.innerHTML = "";
+  cats.forEach(cat => {
+    const b = document.createElement("button");
+    b.style.background = (cat === actuelle) ? "#2E7D32" : "#37474F";
+    b.textContent = cat + (cat === actuelle ? " ✓" : "");
+    b.onclick = () => {
+      localStorage.setItem(CAT_DEFAUT_KEY, cat);
+      fermerCatDefautModal();
+      toast(`⭐ Catégorie par défaut : ${cat}`, "#2E7D32");
+    };
+    btns.appendChild(b);
+  });
+  document.getElementById("modal-cat-defaut").classList.add("show");
+}
+function fermerCatDefautModal(){ document.getElementById("modal-cat-defaut").classList.remove("show"); }
+
+// ===== INIT =====
+if(cats.length){
+  const catDefaut = localStorage.getItem(CAT_DEFAUT_KEY);
+  const catInitiale = (catDefaut && cats.includes(catDefaut)) ? catDefaut : cats[0];
+  const btnInitial = document.querySelector(`.cat-btn[data-cat="${catInitiale}"]`) || document.querySelector(".cat-btn[data-cat]");
+  chargerCat(catInitiale, btnInitial);
+}
+
+// ===== NOTIFICATION CUISINE =====
+let _notif_vues = new Set();
+let _bip_ctx = null;
+
+function _initAudio(){
+  if(!_bip_ctx){
+    try{ _bip_ctx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){}
+  }
+}
+document.addEventListener("click", _initAudio, {once:false});
+
+function _sonnerie(){
+  _initAudio();
+  if(!_bip_ctx) return;
+  // Sonnerie type "commande prête" : 3 bips montants répétés 2 fois
+  const notes = [660, 880, 1100, 660, 880, 1100];
+  notes.forEach((freq, i) => {
+    setTimeout(()=>{
+      try{
+        const osc  = _bip_ctx.createOscillator();
+        const gain = _bip_ctx.createGain();
+        osc.connect(gain); gain.connect(_bip_ctx.destination);
+        osc.type = "square";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.7, _bip_ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, _bip_ctx.currentTime + 0.18);
+        osc.start(_bip_ctx.currentTime);
+        osc.stop(_bip_ctx.currentTime + 0.18);
+      } catch(e){}
+    }, i * 200);
+  });
+}
+
+function _afficherNotifCommande(notifs){
+  // Supprimer ancienne notif si présente
+  const old = document.getElementById("_notif_cuisine");
+  if(old) old.remove();
+
+  const items = notifs.map(n =>
+    `<div style="margin:6px 0;font-size:18px;font-weight:bold">
+      ${n.table ? '🪑 Table ' + n.table + ' — ' : ''}${n.items.join(" &nbsp;|&nbsp; ")}
+    </div>`
+  ).join("");
+
+  const div = document.createElement("div");
+  div.id = "_notif_cuisine";
+  div.style.cssText = [
+    "position:fixed","inset:0","z-index:99999",
+    "background:rgba(0,0,0,0.85)",
+    "display:flex","align-items:center","justify-content:center",
+    "flex-direction:column","cursor:pointer",
+  ].join(";");
+
+  div.innerHTML = `
+    <div style="background:#1B5E20;border-radius:20px;padding:32px 36px;max-width:90%;width:420px;text-align:center;box-shadow:0 8px 40px rgba(0,0,0,0.6);animation:_pulse 0.5s ease infinite alternate">
+      <div style="font-size:64px;margin-bottom:8px">🍳</div>
+      <div style="font-size:28px;font-weight:900;color:#fff;margin-bottom:12px;letter-spacing:1px">
+        COMMANDE PRÊTE !
+      </div>
+      ${items}
+      <div style="margin-top:20px;background:#fff;color:#1B5E20;border-radius:12px;padding:12px 24px;font-size:16px;font-weight:800;display:inline-block">
+        ✅ Appuyer pour fermer
+      </div>
+    </div>
+    <style>
+      @keyframes _pulse {
+        from { transform: scale(1); box-shadow: 0 0 30px #4CAF50; }
+        to   { transform: scale(1.03); box-shadow: 0 0 60px #4CAF50; }
+      }
+    </style>`;
+
+  div.onclick = () => {
+    div.remove();
+    clearInterval(_sonnerie_interval);
+    _sonnerie_interval = null;
+  };
+  document.body.appendChild(div);
+}
+
+let _sonnerie_interval = null;
+
+async function _pollCuisineNotifs(){
+  try{
+    const r = await fetch("/api/cuisine/pret_notifications");
+    const d = await r.json();
+    if(!d.ok) return;
+
+    const nouvelles = d.notifications.filter(n => !_notif_vues.has(n.id));
+    if(!nouvelles.length) return;
+
+    // Marquer comme vues
+    nouvelles.forEach(n => _notif_vues.add(n.id));
+
+    // Afficher l'écran de notification
+    _afficherNotifCommande(nouvelles);
+
+    // Sonnerie répétée jusqu'à fermeture
+    _sonnerie();
+    if(_sonnerie_interval) clearInterval(_sonnerie_interval);
+    _sonnerie_interval = setInterval(()=>{
+      if(document.getElementById("_notif_cuisine")) _sonnerie();
+      else { clearInterval(_sonnerie_interval); _sonnerie_interval=null; }
+    }, 1400);
+
+  } catch(e){}
+}
+
+// Polling toutes les 3 secondes
+setInterval(_pollCuisineNotifs, 3000);
+
+// ===== ÉDITION RAPIDE PRODUIT (gérant, depuis la caisse) =====
+let _erProduit = null, _erCat = null;
+
+function ouvrirEditRapide(encoded, cat){
+  const p = JSON.parse(decodeURIComponent(encoded));
+  _erProduit = p;
+  _erCat = cat;
+  document.getElementById("er-titre").textContent = `✏️ Modifier : ${p.nom}`;
+  document.getElementById("er-nom").value         = p.nom;
+  document.getElementById("er-prix").value        = p.prix;
+  document.getElementById("er-prix-achat").value  = p.prix_achat || 0;
+  document.getElementById("er-stock").value       = p.stock || 0;
+  document.getElementById("er-code-barre").value  = p.code_barre || "";
+  document.getElementById("er-image").value       = p.image || "";
+  document.getElementById("er-msg").textContent   = "";
+  _majApercuEditImage();
+  document.getElementById("modal-edit-rapide").classList.add("show");
+}
+function fermerEditRapide(){
+  document.getElementById("modal-edit-rapide").classList.remove("show");
+  _erProduit = null; _erCat = null;
+}
+
+function _majApercuEditImage(){
+  const url = document.getElementById("er-image").value.trim();
+  const img = document.getElementById("er-image-apercu");
+  if(url){
+    img.src = url;
+    img.style.display = "block";
+    img.onerror = () => { img.style.display = "none"; };
+  } else {
+    img.style.display = "none";
+  }
+}
+
+async function validerEditRapide(){
+  if(!_erProduit) return;
+  const msg = document.getElementById("er-msg");
+  const body = {
+    old_nom: _erProduit.nom,
+    old_cat: _erCat,
+    categorie: _erCat,
+    nom:          document.getElementById("er-nom").value.trim(),
+    prix:         parseFloat(document.getElementById("er-prix").value)||0,
+    prix_achat:   parseFloat(document.getElementById("er-prix-achat").value)||0,
+    stock:        parseInt(document.getElementById("er-stock").value)||0,
+    code_barre:   document.getElementById("er-code-barre").value.trim(),
+    image:        document.getElementById("er-image").value.trim(),
+    couleur:      _erProduit.couleur || "#FF8C00",
+    codes_barres: _erProduit.codes_barres || [],
+    tailles:      _erProduit.tailles || [],
+    recette:      _erProduit.recette || [],
+  };
+  if(!body.nom){ msg.style.color="#EF9A9A"; msg.textContent="Le nom est obligatoire"; return; }
+
+  const r = await fetch("/api/produit/modifier", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)
+  });
+  const d = await r.json();
+  if(d.ok){
+    msg.style.color="#69F0AE";
+    msg.textContent="✅ Enregistré";
+    setTimeout(()=>{
+      fermerEditRapide();
+      // Recharger la catégorie affichée pour voir les changements
+      const activeBtn = document.querySelector(".cat-btn.active");
+      chargerCat(catActive, activeBtn);
+    }, 500);
+  } else {
+    msg.style.color="#EF9A9A";
+    msg.textContent="❌ "+(d.msg||"Erreur");
+  }
+}
+
+function ouvrirGerantDepuisEdit(){
+  location.href = "/gerant";
+}
+
+</script>
+
+<!-- Modal édition rapide produit (gérant) -->
+<div class="modal-bg" id="modal-edit-rapide">
+  <div class="modal-box" style="max-width:360px">
+    <h3 id="er-titre" style="margin-bottom:10px">✏️ Modifier produit</h3>
+    <div style="display:flex;flex-direction:column;gap:10px;text-align:left">
+      <div>
+        <label style="font-size:11px;color:#B0BEC5;font-weight:bold">Nom</label>
+        <input id="er-nom" style="width:100%;padding:8px;border-radius:6px;border:1px solid #555;background:#1E2530;color:#ECEFF1;font-size:14px;box-sizing:border-box">
+      </div>
+      <div style="display:flex;gap:8px">
+        <div style="flex:1">
+          <label style="font-size:11px;color:#B0BEC5;font-weight:bold">Prix vente (MAD)</label>
+          <input id="er-prix" type="number" step="0.01" style="width:100%;padding:8px;border-radius:6px;border:1px solid #555;background:#1E2530;color:#ECEFF1;font-size:14px;box-sizing:border-box">
+        </div>
+        <div style="flex:1">
+          <label style="font-size:11px;color:#B0BEC5;font-weight:bold">Prix achat (MAD)</label>
+          <input id="er-prix-achat" type="number" step="0.01" style="width:100%;padding:8px;border-radius:6px;border:1px solid #555;background:#1E2530;color:#ECEFF1;font-size:14px;box-sizing:border-box">
+        </div>
+      </div>
+      <div>
+        <label style="font-size:11px;color:#B0BEC5;font-weight:bold">Stock</label>
+        <input id="er-stock" type="number" step="1" style="width:100%;padding:8px;border-radius:6px;border:1px solid #555;background:#1E2530;color:#ECEFF1;font-size:14px;box-sizing:border-box">
+      </div>
+      <div>
+        <label style="font-size:11px;color:#B0BEC5;font-weight:bold">Code-barres</label>
+        <input id="er-code-barre" style="width:100%;padding:8px;border-radius:6px;border:1px solid #555;background:#1E2530;color:#ECEFF1;font-size:14px;box-sizing:border-box;font-family:monospace">
+      </div>
+      <div>
+        <label style="font-size:11px;color:#B0BEC5;font-weight:bold">Photo (URL)</label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="er-image" placeholder="https://images.unsplash.com/..." oninput="_majApercuEditImage()"
+            style="flex:1;padding:8px;border-radius:6px;border:1px solid #555;background:#1E2530;color:#ECEFF1;font-size:12px;box-sizing:border-box">
+          <img id="er-image-apercu" src="" alt=""
+            style="width:42px;height:42px;border-radius:6px;object-fit:cover;background:#1E2530;border:1px solid #555;display:none">
+        </div>
+      </div>
+      <div id="er-msg" style="font-size:12px;font-weight:bold;text-align:center;min-height:16px"></div>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button class="btn-act" style="background:#2E7D32;flex:1" onclick="validerEditRapide()">💾 Enregistrer</button>
+        <button class="btn-act b-cancel" style="flex:1" onclick="fermerEditRapide()">✖ Fermer</button>
+      </div>
+      <button class="btn-act" style="background:#455A64;font-size:12px" onclick="ouvrirGerantDepuisEdit()">⚙️ Page Gérant complète →</button>
+    </div>
+  </div>
+</div>
+</body></html>

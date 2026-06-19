@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Cuisine</title>
+<link rel="manifest" href="/static/manifest.json">
+<meta name="theme-color" content="#0D1117">
+<style>
+:root{--bg:#0D1117;--card-new:#0d2818;--card-enc:#0d1a2e;--orange:#FF8C00;--green:#2E7D32;--red:#C62828;--blue:#1565C0;--purple:#6A1B9A}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);min-height:100dvh;color:#E6EDF3;touch-action:manipulation}
+
+/* HEADER */
+.hd{background:#16213e;padding:10px 14px;display:flex;align-items:center;gap:10px;border-bottom:3px solid var(--orange);position:sticky;top:0;z-index:100}
+.hd-title{font-size:17px;font-weight:800;color:var(--orange);flex:1}
+.hd-time{color:#90CAF9;font-size:13px;font-family:monospace}
+.hd-btn{background:rgba(255,255,255,.12);border:none;color:#fff;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700}
+.nb-badge{background:var(--red);color:#fff;border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;margin-left:4px;vertical-align:middle}
+
+/* STATUS BAR */
+.status-bar{background:#161B22;padding:6px 14px;display:flex;gap:14px;font-size:11px;color:#546E7A;border-bottom:1px solid #21262D}
+.s-dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:middle}
+
+/* GRILLE BONS */
+.bons-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;padding:12px}
+@media(max-width:640px){.bons-grid{grid-template-columns:1fr}}
+
+/* BON */
+.bon{border-radius:14px;padding:14px;border:2px solid;animation:slideIn .3s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+.bon-nouveau{background:var(--card-new);border-color:#2EA043}
+.bon-en_cours{background:var(--card-enc);border-color:#388BFD}
+.bon.flash-out{animation:flashOut 1.2s ease forwards}
+@keyframes flashOut{0%{opacity:1;transform:scale(1)}50%{background:#1B5E20;transform:scale(1.02)}100%{opacity:0;transform:scale(.95)}}
+
+/* BON HEADER */
+.bon-hd{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.1)}
+.bon-time{font-size:12px;color:#8B949E;font-family:monospace;background:#21262D;padding:3px 8px;border-radius:6px}
+.bon-vendeur{font-size:12px;color:#90CAF9;font-weight:600}
+.bon-table{background:var(--orange);color:#fff;padding:3px 10px;border-radius:10px;font-size:12px;font-weight:800;margin-left:auto}
+.bon-statut-badge{padding:3px 10px;border-radius:10px;font-size:11px;font-weight:800}
+.stat-nouveau{background:#0d4a1a;color:#3FB950}
+.stat-enc{background:#0d2a4a;color:#388BFD}
+
+/* NOTE GLOBALE */
+.bon-note-glob{background:rgba(255,193,7,.1);border-left:3px solid #FFC107;color:#FFC107;padding:7px 10px;border-radius:0 8px 8px 0;font-size:13px;margin-bottom:10px;line-height:1.4}
+
+/* ARTICLES */
+.articles{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.article{background:rgba(255,255,255,.06);border-radius:8px;padding:9px 10px;display:flex;align-items:flex-start;gap:10px}
+.art-qte{background:var(--orange);color:#fff;border-radius:7px;padding:3px 10px;font-size:16px;font-weight:900;flex-shrink:0;min-width:36px;text-align:center}
+.art-body{flex:1;min-width:0}
+.art-nom{font-size:15px;font-weight:700;color:#E6EDF3;line-height:1.2}
+.art-note{font-size:12px;color:#FFC107;margin-top:3px;font-style:italic}
+.art-note-edit{display:flex;align-items:center;gap:6px;margin-top:5px}
+.art-note-input{flex:1;background:#21262D;border:1px solid #30363D;color:#E6EDF3;border-radius:6px;padding:5px 8px;font-size:12px;outline:none;cursor:pointer}
+.art-note-input:focus{border-color:#FFC107}
+.art-note-btn{background:#21262D;border:1px solid #30363D;color:#FFC107;border-radius:6px;padding:5px 8px;font-size:12px;cursor:pointer;white-space:nowrap}
+.art-suppr-btn{background:#21262D;border:1px solid #30363D;color:#F85149;border-radius:6px;padding:5px 8px;font-size:12px;cursor:pointer;white-space:nowrap}
+.art-qte-ctrl{display:flex;flex-direction:column;align-items:center;gap:3px;flex-shrink:0}
+.art-qte-btn{background:#21262D;border:1px solid #30363D;color:#E6EDF3;border-radius:6px;width:28px;height:24px;font-size:16px;font-weight:900;cursor:pointer;line-height:1;display:flex;align-items:center;justify-content:center;padding:0}
+.art-qte-btn:active{background:var(--orange);color:#fff}
+
+/* ACTIONS BON */
+.bon-actions{display:flex;gap:6px;flex-wrap:wrap}
+.btn-enc{background:#1565C0;color:#fff;border:none;border-radius:9px;padding:10px 14px;cursor:pointer;font-size:13px;font-weight:700;flex:1;min-width:100px}
+.btn-pret{background:#2E7D32;color:#fff;border:none;border-radius:9px;padding:10px 14px;cursor:pointer;font-size:14px;font-weight:800;flex:1;min-width:100px}
+.btn-suppr{background:#C62828;color:#fff;border:none;border-radius:9px;padding:10px;cursor:pointer;font-size:14px}
+.btn-note-glob{background:#4A148C;color:#fff;border:none;border-radius:9px;padding:10px 12px;cursor:pointer;font-size:12px;font-weight:700}
+
+/* VIDE */
+.vide{text-align:center;padding:80px 20px;color:#546E7A}
+.vide-icon{font-size:64px;margin-bottom:14px}
+.vide p{font-size:18px;font-weight:600}
+.vide small{font-size:14px;color:#3d4a56;margin-top:6px;display:block}
+
+/* ===== CLAVIER TACTILE ===== */
+.kb-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:500;align-items:flex-end;justify-content:center}
+.kb-overlay.show{display:flex}
+.kb-box{background:#161B22;border-radius:20px 20px 0 0;padding:14px;width:100%;max-width:540px}
+.kb-title{font-size:13px;color:#8B949E;margin-bottom:8px;text-align:center}
+.kb-display{background:#0D1117;border:1.5px solid #30363D;border-radius:8px;padding:10px 12px;font-size:16px;color:#E6EDF3;margin-bottom:10px;min-height:44px;word-break:break-word;line-height:1.4}
+/* Rangées du clavier */
+.kb-rows{display:flex;flex-direction:column;gap:5px}
+.kb-row{display:flex;gap:4px}
+.kb-key{flex:1;background:#21262D;color:#E6EDF3;border:none;border-radius:7px;padding:11px 0;font-size:14px;cursor:pointer;font-family:'Segoe UI',sans-serif;transition:background .1s;text-align:center}
+.kb-key:active{background:#388BFD;color:#fff}
+.kb-key.wide{flex:1.8}
+.kb-key.wider{flex:2.5}
+.kb-key.space{flex:5;font-size:12px;color:#8B949E}
+.kb-key.action{background:#1565C0;color:#fff;font-weight:700}
+.kb-key.del{background:#E65100;color:#fff}
+.kb-key.ok{background:#2E7D32;color:#fff;font-weight:800;font-size:15px}
+.kb-key.cancel-btn{background:#C62828;color:#fff}
+/* Suggestions rapides */
+.kb-suggestions{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.kb-sug{background:#21262D;color:#FFC107;border:1px solid #30363D;border-radius:16px;padding:5px 12px;font-size:12px;cursor:pointer;white-space:nowrap}
+.kb-sug:active{background:#3a3000}
+</style>
+</head>
+<body>
+
+<div class="hd">
+  <div class="hd-title">🍳 Cuisine <span id="hd-nb"></span></div>
+  <span style="color:#69F0AE;font-size:12px;font-weight:700">👨‍🍳 {{ user.nom }}</span>
+  <span class="hd-time" id="hd-time"></span>
+  <button class="hd-btn" onclick="toggleSon()" id="btn-son">🔔 Son</button>
+  <button class="hd-btn" onclick="location.href='/logout'" style="background:#C62828">🔓 Sortir</button>
+</div>
+
+<div class="status-bar">
+  <span><span class="s-dot" style="background:#3FB950"></span>Nouveau</span>
+  <span><span class="s-dot" style="background:#388BFD"></span>En cours</span>
+  <span>⟳ Auto toutes les 3s</span>
+</div>
+
+<div class="bons-grid" id="bons-grid">
+  <div class="vide">
+    <div class="vide-icon">👨‍🍳</div>
+    <p>En attente de commandes…</p>
+    <small>Les bons apparaîtront ici automatiquement</small>
+  </div>
+</div>
+
+<!-- CLAVIER TACTILE -->
+<div class="kb-overlay" id="kb-overlay">
+  <div class="kb-box">
+    <div class="kb-title" id="kb-title">📝 Ajouter une remarque</div>
+    <div class="kb-display" id="kb-display"></div>
+
+    <!-- Suggestions rapides -->
+    <div class="kb-suggestions">
+      <span class="kb-sug" onclick="kbInsert('Sans sel')">Sans sel</span>
+      <span class="kb-sug" onclick="kbInsert('Sans oignon')">Sans oignon</span>
+      <span class="kb-sug" onclick="kbInsert('Bien cuit')">Bien cuit</span>
+      <span class="kb-sug" onclick="kbInsert('Saignant')">Saignant</span>
+      <span class="kb-sug" onclick="kbInsert('Allergie')">Allergie</span>
+      <span class="kb-sug" onclick="kbInsert('À emporter')">À emporter</span>
+      <span class="kb-sug" onclick="kbInsert('Urgent !')">Urgent !</span>
+      <span class="kb-sug" onclick="kbInsert('VIP')">VIP</span>
+    </div>
+
+    <!-- Rangées du clavier -->
+    <div class="kb-rows">
+      <div class="kb-row">
+        {% for k in ['A','Z','E','R','T','Y','U','I','O','P'] %}
+        <button class="kb-key" onclick="kbTouche('{{ k }}')">{{ k }}</button>
+        {% endfor %}
+      </div>
+      <div class="kb-row">
+        <button class="kb-key" style="flex:.5"></button>
+        {% for k in ['Q','S','D','F','G','H','J','K','L','M'] %}
+        <button class="kb-key" onclick="kbTouche('{{ k }}')">{{ k }}</button>
+        {% endfor %}
+        <button class="kb-key" style="flex:.5"></button>
+      </div>
+      <div class="kb-row">
+        <button class="kb-key wide action" onclick="kbMaj()" id="kb-maj-btn">⬆ MAJ</button>
+        {% for k in ['W','X','C','V','B','N'] %}
+        <button class="kb-key" onclick="kbTouche('{{ k }}')">{{ k }}</button>
+        {% endfor %}
+        <button class="kb-key wide del" onclick="kbDel()">⌫</button>
+      </div>
+      <div class="kb-row">
+        <button class="kb-key wider action" onclick="kbTouche('123')" id="kb-num-btn">123</button>
+        <button class="kb-key space" onclick="kbTouche(' ')">espace</button>
+        <button class="kb-key action" onclick="kbTouche('.')">.</button>
+        <button class="kb-key action" onclick="kbTouche('!')">!</button>
+        <button class="kb-key wider ok" onclick="kbOK()">✔ OK</button>
+        <button class="kb-key wider cancel-btn" onclick="kbFermer()">✖</button>
+      </div>
+      <!-- Rangée chiffres (cachée par défaut) -->
+      <div class="kb-row" id="kb-nums" style="display:none">
+        {% for k in ['1','2','3','4','5','6','7','8','9','0','-','/'] %}
+        <button class="kb-key" onclick="kbTouche('{{ k }}')">{{ k }}</button>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let sonActif = true;
+let derniersIds = new Set();
+let kbCallback  = null;
+let kbText      = "";
+let majActif    = false;
+let numMode     = false;
+
+// ===== HORLOGE =====
+function majHorloge(){
+  document.getElementById("hd-time").textContent = new Date().toLocaleTimeString("fr-FR");
+}
+setInterval(majHorloge, 1000); majHorloge();
+
+// ===== SON =====
+function toggleSon(){
+  sonActif = !sonActif;
+  document.getElementById("btn-son").textContent = sonActif ? "🔔 Son" : "🔕 Muet";
+}
+function beep(){
+  if(!sonActif) return;
+  try{
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.3,ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.4);
+    osc.start(ctx.currentTime); osc.stop(ctx.currentTime+0.4);
+  }catch(e){}
+}
+
+// ===== CHARGEMENT BONS =====
+async function chargerBons(){
+  try{
+    const r    = await fetch("/api/cuisine/messages");
+    const bons = await r.json();
+    const grid = document.getElementById("bons-grid");
+
+    // Nouveaux bons ?
+    const nouvsIds = new Set(bons.filter(b=>b.statut==="nouveau").map(b=>b.id));
+    for(const id of nouvsIds){ if(!derniersIds.has(id)){ beep(); break; } }
+    derniersIds = nouvsIds;
+
+    // Badge nb
+    const nb = bons.length;
+    document.getElementById("hd-nb").innerHTML = nb>0?`<span class="nb-badge">${nb}</span>`:"";
+    document.title = nb>0 ? `🔴 (${nb}) Cuisine` : "🍳 Cuisine";
+
+    if(!bons.length){
+      grid.innerHTML=`<div class="vide"><div class="vide-icon">👨‍🍳</div><p>En attente de commandes…</p><small>Les bons apparaîtront ici automatiquement</small></div>`;
+      return;
+    }
+
+    // Trier : nouveau d'abord
+    bons.sort((a,b)=>a.statut==="nouveau"?-1:1);
+
+    // Ne reconstruire que si changement
+    const nouvelHtml = bons.map(bon => buildBon(bon)).join("");
+    if(grid.innerHTML !== nouvelHtml) grid.innerHTML = nouvelHtml;
+
+  }catch(e){ console.error(e); }
+}
+
+function buildBon(bon){
+  const isNew = bon.statut==="nouveau";
+  return `
+  <div class="bon bon-${bon.statut}" id="bon-${bon.id}">
+    <div class="bon-hd">
+      <span class="bon-time">⏰ ${bon.heure}</span>
+      <span class="bon-vendeur">👤 ${bon.vendeur}</span>
+      <span class="bon-statut-badge ${isNew?'stat-nouveau':'stat-enc'}">${isNew?'🆕 NOUVEAU':'🔵 EN COURS'}</span>
+      ${bon.table?`<span class="bon-table">Table ${bon.table}</span>`:""}
+    </div>
+    ${bon.note?`<div class="bon-note-glob">📝 ${bon.note} <button onclick="modifierNoteGlob('${bon.id}','${escJ(bon.note)}')" style="background:none;border:none;color:#FFC107;cursor:pointer;font-size:11px;margin-left:6px">✏️</button></div>`:`
+    <div style="margin-bottom:8px">
+      <button onclick="modifierNoteGlob('${bon.id}','')" style="background:#21262D;border:1px solid #30363D;color:#8B949E;border-radius:7px;padding:5px 10px;font-size:11px;cursor:pointer">📝 Ajouter une note générale</button>
+    </div>`}
+    <div class="articles">
+      ${bon.articles.map((a,i)=>`
+        <div class="article">
+          <div class="art-qte-ctrl">
+            <button class="art-qte-btn" onclick="modifierQteArticle('${bon.id}',${i},${a.qte-1})" title="Diminuer">−</button>
+            <span class="art-qte">×${a.qte}</span>
+            <button class="art-qte-btn" onclick="modifierQteArticle('${bon.id}',${i},${a.qte+1})" title="Augmenter">+</button>
+          </div>
+          <div class="art-body">
+            <div class="art-nom">${a.nom}</div>
+            ${a.note?`<div class="art-note">📝 ${a.note}</div>`:""}
+            <div class="art-note-edit">
+              <input class="art-note-input" id="note-${bon.id}-${i}"
+                value="${escH(a.note||'')}"
+                placeholder="Ajouter une remarque…"
+                readonly
+                onclick="ouvrirClavier('note-${bon.id}-${i}','Remarque : ${escH(a.nom)}','${escJ(a.note||'')}')"
+              >
+              <button class="art-note-btn"
+                onclick="ouvrirClavier('note-${bon.id}-${i}','Remarque : ${escH(a.nom)}','${escJ(a.note||'')}')">
+                ✏️
+              </button>
+              <button class="art-suppr-btn" onclick="supprimerArticle('${bon.id}',${i},'${escJ(a.nom)}')" title="Retirer cet article">🗑</button>
+            </div>
+          </div>
+        </div>`).join("")}
+    </div>
+    <div class="bon-actions">
+      ${isNew
+        ?`<button class="btn-enc" onclick="majStatut('${bon.id}','en_cours')">👨‍🍳 En cours</button>`
+        :`<button class="btn-enc" style="opacity:.5" disabled>👨‍🍳 En cours</button>`}
+      <button class="btn-pret" onclick="marquerPret('${bon.id}')">✅ Prêt !</button>
+      <button class="btn-suppr" onclick="supprimerBon('${bon.id}')" title="Supprimer">🗑</button>
+    </div>
+  </div>`;
+}
+
+function escH(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;"); }
+function escJ(s){ return String(s).replace(/'/g,"\\'").replace(/\n/g," "); }
+
+// ===== ACTIONS BONS =====
+async function majStatut(id, statut){
+  await fetch("/api/cuisine/statut",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,statut})});
+  chargerBons();
+}
+
+async function marquerPret(id){
+  const el = document.getElementById("bon-"+id);
+  if(el) el.classList.add("flash-out");
+  await fetch("/api/cuisine/statut",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,statut:"pret"})});
+  setTimeout(async()=>{
+    await fetch("/api/cuisine/supprimer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+    chargerBons();
+  },1200);
+}
+
+async function supprimerBon(id){
+  if(!confirm("Supprimer ce bon ?")) return;
+  await fetch("/api/cuisine/supprimer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+  chargerBons();
+}
+
+// Modifier note globale
+function modifierNoteGlob(id, noteActuelle){
+  ouvrirClavier("__glob_"+id, "📝 Note générale du bon", noteActuelle, async(txt)=>{
+    // Mettre à jour la note sur le serveur
+    await fetch("/api/cuisine/note",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,note:txt})});
+    chargerBons();
+  });
+}
+
+// Modifier la quantité d'un article (ou le retirer si qte devient 0)
+async function modifierQteArticle(id, artIdx, nouvelleQte){
+  if(nouvelleQte <= 0){
+    if(!confirm("Retirer cet article du bon ?")) return;
+  }
+  await fetch("/api/cuisine/modifier_article",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({id, article_idx:artIdx, qte:nouvelleQte})
+  });
+  chargerBons();
+}
+
+// Retirer un article du bon
+async function supprimerArticle(id, artIdx, nomArticle){
+  if(!confirm(`Retirer "${nomArticle}" de ce bon ?`)) return;
+  await fetch("/api/cuisine/modifier_article",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({id, article_idx:artIdx, qte:0})
+  });
+  chargerBons();
+}
+
+// ===== CLAVIER TACTILE =====
+let kbTargetId   = null;
+let kbExtraCallback = null;
+
+function ouvrirClavier(targetId, titre, valeurInitiale, extraCb){
+  kbTargetId      = targetId;
+  kbText          = valeurInitiale || "";
+  kbExtraCallback = extraCb || null;
+  majActif        = false; numMode = false;
+  document.getElementById("kb-title").textContent   = titre;
+  document.getElementById("kb-display").textContent = kbText;
+  document.getElementById("kb-overlay").classList.add("show");
+}
+
+function kbFermer(){ document.getElementById("kb-overlay").classList.remove("show"); }
+
+function kbTouche(t){
+  if(t==="123"){
+    numMode = !numMode;
+    document.getElementById("kb-nums").style.display = numMode?"flex":"none";
+    document.getElementById("kb-num-btn").textContent = numMode?"ABC":"123";
+    return;
+  }
+  const lettre = majActif ? t.toUpperCase() : t.toLowerCase();
+  kbText += lettre;
+  document.getElementById("kb-display").textContent = kbText;
+  if(majActif && t.match(/[a-zA-Z]/)){
+    majActif=false;
+    document.getElementById("kb-maj-btn").style.background="";
+  }
+}
+
+function kbInsert(txt){
+  kbText += (kbText&&!kbText.endsWith(" ")?" ":"")+txt;
+  document.getElementById("kb-display").textContent = kbText;
+}
+
+function kbDel(){
+  kbText = kbText.slice(0,-1);
+  document.getElementById("kb-display").textContent = kbText;
+}
+
+function kbMaj(){
+  majActif = !majActif;
+  document.getElementById("kb-maj-btn").style.background = majActif?"#1565C0":"";
+  document.getElementById("kb-maj-btn").style.color = majActif?"#fff":"";
+}
+
+async function kbOK(){
+  const texte = kbText.trim();
+  kbFermer();
+  if(kbExtraCallback){ kbExtraCallback(texte); return; }
+  if(!kbTargetId) return;
+
+  // Mettre à jour l'input visuel
+  if(!kbTargetId.startsWith("__glob_")){
+    const inp = document.getElementById(kbTargetId);
+    if(inp) inp.value = texte;
+
+    // Extraire bon id et article index
+    const parts = kbTargetId.replace("note-","").split("-");
+    const bonId  = parts[0];
+    const artIdx = parseInt(parts[1]);
+
+    // Envoyer la note au serveur
+    await fetch("/api/cuisine/note_article",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({id:bonId, article_idx:artIdx, note:texte})
+    });
+    chargerBons();
+  }
+}
+
+// Fermer en cliquant à l'extérieur
+document.getElementById("kb-overlay").addEventListener("click",function(e){
+  if(e.target===this) kbFermer();
+});
+
+// ===== INIT =====
+chargerBons();
+setInterval(chargerBons, 3000);
+</script>
+</body></html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>{{ br.nom_app }} — Changement de mot de passe</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',sans-serif;background:{{ br.couleur_en_tete }};min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+.logo{text-align:center;color:white;margin-bottom:20px}
+.logo h1{font-size:clamp(20px,5vw,28px)}
+.logo p{font-size:14px;color:#90CAF9;margin-top:4px}
+.card{background:white;border-radius:14px;padding:24px;width:100%;max-width:380px;box-shadow:0 8px 32px rgba(0,0,0,.3)}
+.card h2{color:#1A237E;font-size:18px;margin-bottom:8px}
+.card p.sub{color:#666;font-size:13px;margin-bottom:18px;line-height:1.5}
+label{font-size:12px;color:#666;display:block;margin-bottom:4px}
+input{width:100%;padding:13px;border:1.5px solid #ddd;border-radius:8px;font-size:16px;margin-bottom:14px;outline:none}
+input:focus{border-color:#1A237E}
+.error{color:#C62828;font-size:13px;text-align:center;margin-bottom:8px;min-height:18px;font-weight:bold}
+.success{color:#2E7D32;font-size:13px;text-align:center;margin-bottom:8px;min-height:18px;font-weight:bold}
+.btn-ok{width:100%;padding:14px;border:none;border-radius:10px;font-size:16px;font-weight:bold;cursor:pointer;background:#2E7D32;color:white;box-shadow:0 2px 6px rgba(46,125,50,.3)}
+.btn-ok:active{transform:scale(.98)}
+.btn-ok:disabled{opacity:.6;cursor:default}
+</style>
+</head>
+<body>
+<div class="logo">
+  <h1>{{ br.emoji }} {{ br.nom_app }}</h1>
+  <p>{{ br.slogan }}</p>
+</div>
+<div class="card">
+  <h2>🔑 Nouveau mot de passe requis</h2>
+  <p class="sub">Votre mot de passe a été réinitialisé par l'administrateur. Choisissez un nouveau mot de passe pour continuer.</p>
+
+  <div class="error" id="msg-erreur"></div>
+  <div class="success" id="msg-succes"></div>
+
+  <label>Nouveau mot de passe</label>
+  <input type="password" id="nouveau-mdp" placeholder="Au moins 4 caractères" autocomplete="new-password">
+
+  <label>Confirmer le mot de passe</label>
+  <input type="password" id="confirmer-mdp" placeholder="Retapez le même mot de passe" autocomplete="new-password">
+
+  <button class="btn-ok" id="btn-valider" onclick="valider()">Valider et continuer</button>
+</div>
+
+<script>
+async function valider(){
+  const nouveau = document.getElementById("nouveau-mdp").value.trim();
+  const confirmation = document.getElementById("confirmer-mdp").value.trim();
+  const erreur = document.getElementById("msg-erreur");
+  const succes = document.getElementById("msg-succes");
+  const btn = document.getElementById("btn-valider");
+
+  erreur.textContent = ""; succes.textContent = "";
+
+  if(!nouveau || !confirmation){
+    erreur.textContent = "Remplissez les deux champs.";
+    return;
+  }
+
+  btn.disabled = true; btn.textContent = "Validation…";
+
+  try{
+    const r = await fetch("/api/changer_mot_de_passe", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({nouveau_mdp: nouveau, confirmation_mdp: confirmation})
+    });
+    const d = await r.json();
+    if(d.ok){
+      succes.textContent = "✅ " + d.msg;
+      setTimeout(() => { window.location.href = d.redirect || "/caisse"; }, 900);
+    } else {
+      erreur.textContent = "❌ " + (d.msg || "Erreur");
+      btn.disabled = false; btn.textContent = "Valider et continuer";
+    }
+  } catch(e){
+    erreur.textContent = "❌ Erreur de connexion au serveur.";
+    btn.disabled = false; btn.textContent = "Valider et continuer";
+  }
+}
+
+document.getElementById("confirmer-mdp").addEventListener("keydown", (e) => {
+  if(e.key === "Enter") valider();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,328 @@
+VERSION LIVREUR — A&A SAIDI GESTION
+=============================================
+
+Cette version est basée sur la version "magasin" (mêmes
+comptes, mêmes fonctionnalités boutique : caisse, crédit
+clients, avoirs, mouvements de caisse, chèques
+fournisseurs, prix d'achat moyen pondéré, etc.) avec en
+plus un module LIVREUR (vente en tournée depuis une
+camionnette).
+
+------------------------------------------------------------
+INSTALLATION
+------------------------------------------------------------
+1. Copier tout le dossier "fastfood_deploy" sur l'ordinateur
+   du magasin.
+2. Si Python n'est pas installé : exécuter
+   INSTALLER_PYTHON.bat (ou suivre GUIDE_INSTALLATION.txt).
+3. Lancer DEMARRER.bat pour démarrer le serveur.
+4. Ouvrir un navigateur sur http://localhost:5000 (ou
+   l'adresse affichée par le serveur).
+
+------------------------------------------------------------
+COMPTES PAR DÉFAUT
+------------------------------------------------------------
+  Gérant       : gerant    / 1234
+  Vendeur      : vendeur   / 0000
+  Cuisine      : cuisine   / 1111
+  Livreur démo : livreur1  / 3333
+  Super Admin  : superadmin / 4496806
+
+Un livreur qui se connecte est automatiquement dirigé vers
+sa propre interface mobile (/livreur) et n'a pas accès à la
+caisse ni à l'espace Gérant.
+
+------------------------------------------------------------
+CATALOGUE DE DÉPART (style supermarché Marjane/Carrefour)
+------------------------------------------------------------
+Le catalogue démo a été entièrement remplacé par un
+catalogue de type supermarché, avec 9 rayons et des prix en
+MAD réalistes :
+  - Épicerie (farine, huile, riz, pâtes, café, thé...)
+  - Boissons (eaux Sidi Ali/Aïn Saiss, sodas, jus, lait...)
+  - Produits Laitiers (yaourts, fromages, beurre, œufs...)
+  - Boulangerie & Pâtisserie (pain, croissants, msemen...)
+  - Surgelés (frites, nuggets, légumes, glaces...)
+  - Hygiène & Beauté (savon, shampoing, couches...)
+  - Entretien & Maison (lessive, javel, sacs poubelle...)
+  - Fruits & Légumes (tomates, pommes de terre, fruits...)
+  - Viandes & Volailles (poulet, viande hachée, merguez...)
+
+Vous pouvez librement ajouter/modifier/supprimer des
+produits et rayons dans Gérant -> Produits, exactement comme
+dans la version magasin.
+
+============================================================
+MODULE : LIVREUR — vente en tournée
+============================================================
+
+PRINCIPE GÉNÉRAL (très simple, basé sur le crédit client) :
+  1. Le GÉRANT compose le panier en CAISSE avec les produits
+     à donner au livreur, EXACTEMENT comme une vente normale
+     (mêmes prix catalogue, aucun prix spécial).
+  2. Il choisit le mode de paiement "🛵 Charger camionnette"
+     et sélectionne le livreur dans la liste.
+  3. La vente est enregistrée NORMALEMENT :
+       - elle compte dans le CHIFFRE D'AFFAIRES du gérant
+         (Stats, "Ma Recette", journal, exports...) ;
+       - le STOCK MAGASIN est décrémenté comme pour toute
+         vente ;
+       - un TICKET est imprimé normalement.
+  4. En plus, les produits/quantités sont ajoutés au stock
+     "camionnette" du livreur (pour qu'il sache ce qu'il a à
+     vendre), et le MONTANT TOTAL est ajouté à son SOLDE DÛ
+     — comme une dette, le livreur doit remettre la totalité
+     de cet argent au gérant.
+  5. Le LIVREUR N'A AUCUNE MARGE : il vend ce qui est dans sa
+     camionnette sur le terrain et remet l'intégralité de
+     l'encaissement au gérant en fin de tournée.
+
+------------------------------------------------------------
+1. CHARGER LA CAMIONNETTE (depuis la CAISSE)
+------------------------------------------------------------
+  - Aller dans la Caisse comme pour une vente normale.
+  - Composer le panier (produits + quantités destinés au
+    livreur).
+  - Cliquer sur "Paiement", puis choisir le mode
+    "🛵 Charger camionnette" parmi les modes de paiement.
+  - Un menu déroulant "Livreur" apparaît : choisir le
+    livreur concerné.
+  - Valider : la vente est enregistrée et le ticket imprimé
+    normalement. Un message confirme "Camionnette de
+    [Livreur] chargée — X.XX MAD".
+
+  ⚠️ Si aucun compte avec le rôle "Livreur" n'existe, créez-
+  en un dans Gérant -> Utilisateurs (rôle "🛵 Livreur").
+
+------------------------------------------------------------
+2. INTERFACE DU LIVREUR (/livreur — mobile)
+------------------------------------------------------------
+Le livreur se connecte avec son compte (rôle "Livreur") et
+arrive directement sur son interface mobile à 5 onglets :
+
+  🚐 CAMIONNETTE
+    - "Montant à remettre au gérant" : le solde dû cumulé
+      (somme de tous les chargements non encore réglés —
+      c'est le CA déjà comptabilisé par le gérant).
+    - Liste des produits chargés, avec leur quantité restante
+      et leur prix de vente. CLIQUER SUR UN PRODUIT ouvre un
+      écran de vente (mini-caisse) pour enregistrer ce qui a
+      été vendu sur le terrain.
+
+  🧾 TOURNÉE
+    - Récapitulatif du jour : montant encaissé, nombre de
+      ventes, répartition par mode de paiement (espèces, TPE,
+      chèque, crédit), et valeur du stock restant à vendre.
+    - Historique détaillé des ventes enregistrées
+      aujourd'hui.
+    ⚠️ Ces ventes sont un SUIVI PERSONNEL pour le livreur
+    (ce qu'il lui reste à vendre/encaisser). Elles NE
+    MODIFIENT PAS le chiffre d'affaires du gérant, déjà
+    comptabilisé au moment du chargement de la camionnette
+    — il n'y a donc pas de double comptage.
+
+  📝 BON DE COMMANDE
+    Permet au livreur de prendre une commande pour un client,
+    à livrer plus tard (voir section 2ter).
+
+  📍 GPS
+    Activation du PARTAGE DE POSITION : le téléphone envoie
+    sa position au serveur toutes les 60 secondes tant que
+    la page reste ouverte (le navigateur demande
+    l'autorisation de géolocalisation).
+
+  🖨️ IMPRIMANTE
+    Connexion à une imprimante thermique Bluetooth pour
+    imprimer des tickets et bons de commande pendant la
+    tournée (voir section 5).
+
+------------------------------------------------------------
+2bis. ENREGISTRER UNE VENTE (Livreur)
+------------------------------------------------------------
+  - Onglet "🚐 Camionnette", cliquer sur le produit vendu.
+  - Saisir la quantité avec le pavé numérique (virgule
+    possible pour les quantités décimales).
+  - Choisir le mode de paiement : 💵 Espèces, 💳 TPE/Carte,
+    📄 Chèque, ou 🤝 Crédit (indiquer alors le nom du client).
+  - "✅ Valider la vente" : décrémente le stock camionnette
+    et ajoute la vente au journal de tournée personnel. Si
+    une imprimante Bluetooth est connectée, le ticket
+    s'imprime automatiquement.
+
+------------------------------------------------------------
+2ter. BON DE COMMANDE (Livreur)
+------------------------------------------------------------
+Le livreur peut prendre une commande pour un client à partir
+de TOUT LE CATALOGUE DU MAGASIN (pas seulement le contenu de
+sa camionnette). Ce bon est un DOCUMENT À PRÉPARER/LIVRER
+PLUS TARD : il NE décrémente AUCUN stock et NE crée AUCUNE
+vente/CA — c'est uniquement une commande enregistrée.
+
+  ÉTAPE 1 — CLIENT :
+    - Rechercher un client existant par son nom (réutilise
+      les clients de la page Clients), ou
+    - "➕ Nouveau client" : saisir un nom (et éventuellement
+      un téléphone), puis "➕ Créer ce client" — il est
+      immédiatement disponible partout (caisse, crédit...).
+
+  ÉTAPE 2 — PRODUITS :
+    - Rechercher un produit dans la liste déroulante (tout le
+      catalogue, toutes catégories confondues) et cliquer sur
+      "➕ Ajouter au bon".
+    - Modifier la quantité directement dans le tableau, ou
+      retirer une ligne avec "✖".
+    - Une note libre peut être ajoutée (instructions de
+      livraison, etc.).
+
+  ÉTAPE 3 — GÉNÉRER :
+    - "✅ Générer le bon de commande" : crée le bon (statut
+      "⏳ En attente") et l'imprime automatiquement (via
+      Bluetooth si une imprimante est connectée, sinon via
+      l'impression classique du navigateur).
+
+  SUIVI :
+    - "📋 Mes bons de commande" liste tous les bons créés par
+      ce livreur, avec leur statut.
+    - "🖨️ Imprimer" pour réimprimer un bon.
+    - "✅ Marquer comme livré" / "⏳ Marquer en attente" pour
+      changer le statut une fois la commande livrée.
+
+------------------------------------------------------------
+
+3. SUIVI DES SOLDES ET STOCK CAMIONNETTE (Gérant -> "🛵 Livreurs")
+------------------------------------------------------------
+  - "💰 Soldes dus par les livreurs" : pour chaque livreur,
+    le montant total qu'il doit remettre, et la liste des
+    produits restant dans sa camionnette (suivi/inventaire).
+    Quand le livreur a remis l'argent, cliquer sur
+    "✔ Marquer comme réglé" : le solde repasse à zéro et un
+    MOUVEMENT D'ENTRÉE EN ESPÈCES est automatiquement ajouté
+    dans les mouvements de caisse (visible dans Stats ->
+    Caisse réelle).
+
+  - "📍 Positions GPS des livreurs" : dernière position
+    connue de chaque livreur, avec lien direct vers Google
+    Maps.
+
+  - "🧾 Historique des chargements de camionnette" : liste de
+    toutes les ventes "Charger camionnette" (date, heure,
+    livreur, articles, montant, gérant/vendeur qui a
+    validé), filtrable par livreur et par dates, avec le CA
+    total et le nombre de chargements sur la période.
+
+------------------------------------------------------------
+4. OUTIL D'ÉVALUATION DES LIVREURS (Gérant -> "🛵 Livreurs")
+------------------------------------------------------------
+La section "🏆 Performance des livreurs" permet de JUGER et
+COMPARER les livreurs sur une période choisie (filtres de
+dates) :
+    * Nombre de chargements de camionnette
+    * CA total généré
+    * Panier moyen par chargement
+    * Solde actuellement dû au gérant
+
+Sous le tableau, une section "📈 Évolution" affiche, pour
+chaque livreur, le détail JOUR PAR JOUR (nombre de
+chargements et CA) — ce qui permet de voir s'il progresse ou
+non dans le temps (plus de tournées, des paniers plus gros,
+etc.) et de comparer les livreurs entre eux.
+
+------------------------------------------------------------
+5. IMPRESSION BLUETOOTH (téléphone du livreur)
+------------------------------------------------------------
+  - Onglet "🖨️ Imprimante" -> "🔗 Connecter une imprimante
+    Bluetooth" : ouvre le sélecteur Bluetooth du téléphone,
+    choisir l'imprimante thermique.
+  - "🖨️ Imprimer un ticket de test" pour vérifier la
+    connexion.
+
+  ⚠️ LIMITATION IMPORTANTE : cette fonctionnalité utilise
+  l'API "Web Bluetooth", disponible UNIQUEMENT sur Chrome
+  pour Android. Elle NE FONCTIONNE PAS sur iPhone/Safari
+  (Apple ne supporte pas Web Bluetooth). Pour les livreurs
+  équipés d'iPhone, prévoir une imprimante Wi-Fi/réseau
+  classique (configurable dans Gérant -> Imprimantes) ou un
+  appareil Android dédié.
+
+============================================================
+IMPORT DE PRODUITS DEPUIS EXCEL (Gérant -> "🛒 Produits")
+============================================================
+En haut de l'onglet Produits, une carte "📥 Import de
+produits depuis Excel" permet d'ajouter ou de mettre à jour
+en masse des produits sans les saisir un par un :
+
+  1. "⬇️ Télécharger le modèle Excel" : génère un fichier
+     .xlsx avec les bonnes colonnes (Catégorie, Nom du
+     produit, Prix de vente, Prix d'achat, Stock, Code
+     barre), 2 lignes d'exemple, et un onglet "Instructions"
+     qui explique comment le remplir.
+
+  2. Remplir le fichier dans Excel/LibreOffice/Google Sheets
+     (1 ligne = 1 produit), puis l'enregistrer en .xlsx.
+
+  3. "📥 Importer un fichier Excel" : sélectionner le fichier
+     rempli.
+       - Si le NOM du produit existe déjà dans le catalogue
+         de l'application : il est MIS À JOUR (prix, prix
+         d'achat, stock — et déplacé dans la nouvelle
+         catégorie si elle a changé dans le fichier).
+       - Sinon : il est AJOUTÉ comme nouveau produit. Si la
+         catégorie indiquée n'existe pas encore, elle est
+         créée automatiquement.
+       - Le reste du catalogue (produits non présents dans
+         le fichier) n'est JAMAIS supprimé ni modifié.
+     Un message de résumé indique le nombre de produits
+     ajoutés/mis à jour, et signale les lignes ignorées
+     (catégorie ou nom manquant).
+
+  ⚠️ Pour les très gros catalogues (plusieurs centaines de
+  lignes), l'import peut prendre quelques secondes.
+
+============================================================
+ASSISTANT (Gérant -> "🤖 Assistant")
+============================================================
+Un assistant intégré permet de poser des questions en
+français ou de demander des actions, sans avoir à naviguer
+dans tous les onglets. Il fonctionne ENTIÈREMENT EN LOCAL
+(moteur de règles intégré à l'application) : pas d'IA
+externe, pas de connexion internet requise, pas de coût
+d'utilisation.
+
+  EXEMPLES DE QUESTIONS :
+    - "Quel est le CA d'aujourd'hui ?" / "CA du mois dernier"
+    - "Quel est le bénéfice cette semaine ?"
+    - "Stock de Coca-Cola" / "Prix de Farine Belle Vue"
+    - "Stock bas" (ou "stock bas sous 10" pour un autre seuil)
+    - "Produits les plus vendus ce mois" / "moins vendus"
+    - "Graphique du CA cette semaine" (affiche une courbe)
+
+  EXEMPLES D'ACTIONS (toujours avec confirmation) :
+    - "Ajoute 10 unités de Coca-Cola au stock"
+    - "Retire 5 unités de Farine du stock"
+    - "Mets le stock de Sucre à 50"
+    - "Règle le solde de [nom du livreur]"
+
+  Pour toute action, l'assistant affiche d'abord ce qu'il va
+  faire avec deux boutons "✅ Confirmer" / "✖ Annuler" — RIEN
+  n'est jamais appliqué sans ce clic de confirmation.
+
+  ⚠️ Cet assistant reconnaît un nombre limité de formulations
+  (questions/commandes types) — il ne s'agit pas d'une IA
+  conversationnelle générale. S'il ne comprend pas une
+  question, il l'indique et propose des exemples.
+
+============================================================
+NOTES IMPORTANTES
+============================================================
+  - Le catalogue de produits, les prix et le stock sont
+    PARTAGÉS avec la caisse normale — un "chargement
+    camionnette" est une vente comme une autre, juste avec
+    un mode de paiement différent.
+  - Toutes les fonctionnalités de la version magasin restent
+    disponibles à l'identique : crédit clients, avoirs,
+    mouvements de caisse, décimales dans les pavés, chèques
+    fournisseurs, suppression fournisseurs, prix d'achat
+    moyen pondéré (CUMP), réinitialisation Super Admin, etc.
+  - Le nom de l'application et le logo peuvent être
+    personnalisés dans pos_branding.json ou via Super Admin
+    -> Marque.
